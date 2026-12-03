@@ -1,6 +1,6 @@
 package me.weishu.kernelsu.ui.screen.settings
 
-import androidx.compose.animation.AnimatedVisibility
+import me.weishu.kernelsu.ui.component.motion.MotionVisibility as AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,11 +44,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -57,14 +60,18 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.InterfaceStyle
 import me.weishu.kernelsu.ui.LocalInterfaceStyle
-import me.weishu.kernelsu.ui.component.material.ConnectedTabRow
 import me.weishu.kernelsu.ui.component.passthrough.MaterialIcon as Icon
 import me.weishu.kernelsu.ui.component.passthrough.MaterialText as Text
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.navigation3.Route
 import me.weishu.kernelsu.ui.screen.themestore.InterfaceStyleStoreContent
+import me.weishu.kernelsu.ui.theme.LocalUiPassthroughSettings
 import me.weishu.kernelsu.ui.theme.immersiveSurfaceColor
+import me.weishu.kernelsu.ui.theme.withUiOpacity
 import me.weishu.kernelsu.ui.viewmodel.SettingsViewModel
+import top.yukonga.miuix.kmp.basic.TabRowDefaults
+import top.yukonga.miuix.kmp.basic.TabRowWithContour
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Installed styles and the catalog share one destination and keep independent scroll positions. */
 @Composable
@@ -100,62 +107,67 @@ fun InterfaceStylesScreen(initialStore: Boolean = false) {
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             InterfaceStyleTabs(tab) { tab = it }
         }
-        if (tab == 1) {
-            InterfaceStyleStoreContent(
-                selectedStyleId = selectedStyleId,
-                onSelectStyle = { selectedStyleId = it },
-                onInstalled = { viewModel.refresh() },
-                onConfigureSidebar = dropUnlessResumed { navigator.push(Route.SidebarWidgetSettings) },
-                stacked = true,
-            )
-        } else if (!uiState.appearanceResolved) {
-            androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
-        } else {
-            val groups = uiState.interfaceStylePickerGroups()
-            val selectedIndex = uiState.interfaceStyleSelectedIndex()
-            val selectedGroupIndex = uiState.interfaceStylePickerSelectedIndex(groups)
-            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                groups.forEachIndexed { groupIndex, group ->
-                    val title = group.labelRes?.let { stringResource(it) } ?: group.packageName.orEmpty()
-                    val active = groupIndex == selectedGroupIndex
-                    InterfaceStyleStackCard(
-                        title = title,
-                        summary = stringResource(when {
-                            group.family != null -> R.string.interface_styles_variants
-                            group.key.startsWith("builtin:") -> R.string.interface_styles_builtin
-                            else -> R.string.interface_styles_installed
-                        }, group.selectionIndices.size),
-                        active = active,
-                        family = group.family != null,
-                        expanded = expandedFamily == group.key,
-                        sidebar = group.key == "builtin:${InterfaceStyle.SidebarWidget.value}",
-                        onClick = {
-                            if (group.family != null) {
-                                expandedFamily = if (expandedFamily == group.key) null else group.key
-                            } else group.selectionIndices.firstOrNull()?.let { index ->
-                                uiState.applyInterfaceStyleSelection(
-                                    index,
-                                    { viewModel.setUiMode(InterfaceStyle.fromIndex(it).value) },
-                                    viewModel::applyInterfaceStylePackage,
-                                )
-                            }
-                        },
-                    ) {
-                        group.selectionIndices.forEach variant@ { index ->
-                            val installed = uiState.installedInterfaceStyles
-                                .getOrNull(index - InterfaceStyle.selectableEntries.size) ?: return@variant
-                            Row(
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                                    .selectable(
-                                        selected = selectedIndex == index,
-                                        role = Role.RadioButton,
-                                        onClick = { viewModel.applyInterfaceStylePackage(installed.style) },
-                                    ).padding(horizontal = 12.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                RadioButton(selected = selectedIndex == index, onClick = null)
-                                Spacer(Modifier.width(10.dp))
-                                Text(installed.style.name, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        me.weishu.kernelsu.ui.component.motion.MotionContent(tab) { activeTab ->
+            if (activeTab == 1) {
+                // The detail view emits several siblings; keep their original column layout.
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    InterfaceStyleStoreContent(
+                        selectedStyleId = selectedStyleId,
+                        onSelectStyle = { selectedStyleId = it },
+                        onInstalled = { viewModel.refresh() },
+                        onConfigureSidebar = dropUnlessResumed { navigator.push(Route.SidebarWidgetSettings) },
+                        stacked = true,
+                    )
+                }
+            } else if (!uiState.appearanceResolved) {
+                androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+            } else {
+                val groups = uiState.interfaceStylePickerGroups()
+                val selectedIndex = uiState.interfaceStyleSelectedIndex()
+                val selectedGroupIndex = uiState.interfaceStylePickerSelectedIndex(groups)
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    groups.forEachIndexed { groupIndex, group ->
+                        val title = group.labelRes?.let { stringResource(it) } ?: group.packageName.orEmpty()
+                        val active = groupIndex == selectedGroupIndex
+                        InterfaceStyleStackCard(
+                            title = title,
+                            summary = stringResource(when {
+                                group.family != null -> R.string.interface_styles_variants
+                                group.key.startsWith("builtin:") -> R.string.interface_styles_builtin
+                                else -> R.string.interface_styles_installed
+                            }, group.selectionIndices.size),
+                            active = active,
+                            family = group.family != null,
+                            expanded = expandedFamily == group.key,
+                            sidebar = group.key == "builtin:${InterfaceStyle.SidebarWidget.value}",
+                            onClick = {
+                                if (group.family != null) {
+                                    expandedFamily = if (expandedFamily == group.key) null else group.key
+                                } else group.selectionIndices.firstOrNull()?.let { index ->
+                                    uiState.applyInterfaceStyleSelection(
+                                        index,
+                                        { viewModel.setUiMode(InterfaceStyle.fromIndex(it).value) },
+                                        viewModel::applyInterfaceStylePackage,
+                                    )
+                                }
+                            },
+                        ) {
+                            group.selectionIndices.forEach variant@ { index ->
+                                val installed = uiState.installedInterfaceStyles
+                                    .getOrNull(index - InterfaceStyle.selectableEntries.size) ?: return@variant
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                                        .selectable(
+                                            selected = selectedIndex == index,
+                                            role = Role.RadioButton,
+                                            onClick = { viewModel.applyInterfaceStylePackage(installed.style) },
+                                        ).padding(horizontal = 12.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    RadioButton(selected = selectedIndex == index, onClick = null)
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(installed.style.name, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                         }
                     }
@@ -167,10 +179,36 @@ fun InterfaceStylesScreen(initialStore: Boolean = false) {
 
 @Composable
 private fun InterfaceStyleTabs(selectedTab: Int, onSelected: (Int) -> Unit) {
-    ConnectedTabRow(
-        tabs = listOf(stringResource(R.string.interface_styles_mine), stringResource(R.string.interface_style_store_title)),
+    val tabs = listOf(stringResource(R.string.interface_styles_mine), stringResource(R.string.interface_style_store_title))
+    val colors = MaterialTheme.colorScheme
+    val passthrough = LocalUiPassthroughSettings.current
+    val textOpacity = if (passthrough.enabled) passthrough.textOpacity else 1f
+    val density = LocalDensity.current
+    val textMeasurer = rememberTextMeasurer()
+    val labelStyle = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Bold)
+    val labelSizes = tabs.map { label ->
+        textMeasurer.measure(label, style = labelStyle, maxLines = 1, softWrap = false).size
+    }
+    // Let the native row scroll in narrow windows instead of cutting off a tab label.
+    val tabWidth = with(density) { labelSizes.maxOf { it.width }.toDp() } + 24.dp
+    val tabHeight = (with(density) { labelSizes.maxOf { it.height }.toDp() } + 26.dp).coerceAtLeast(58.dp)
+    TabRowWithContour(
+        tabs = tabs,
         selectedTabIndex = selectedTab,
         onTabSelected = onSelected,
+        modifier = Modifier.clip(RoundedCornerShape(16.dp)),
+        colors = TabRowDefaults.tabRowColors(
+            backgroundColor = immersiveSurfaceColor(colors.surfaceContainerHigh),
+            selectedBackgroundColor = colors.surfaceContainer.copy(alpha = 1f),
+            contentColor = colors.onSurfaceVariant.withUiOpacity(textOpacity),
+            selectedContentColor = colors.primary.withUiOpacity(textOpacity),
+        ),
+        minWidth = tabWidth,
+        maxWidth = tabWidth,
+        height = tabHeight,
+        cornerRadius = 12.dp,
+        itemSpacing = 4.dp,
+        indication = ripple(),
     )
 }
 

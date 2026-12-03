@@ -335,7 +335,7 @@ fun ModuleRepoScreenMiuix(
         val layoutDirection = LocalLayoutDirection.current
         val isLoading = state.modules.isEmpty()
         val hadDataOnEntry = remember { state.modules.isNotEmpty() }
-        val contentReady = hadDataOnEntry || rememberContentReady()
+        val contentReady = hadDataOnEntry || state.modules.isNotEmpty()
         val emptyMessage = state.emptyStateMessage
 
         searchStatus.SearchBox {
@@ -398,7 +398,7 @@ fun ModuleRepoScreenMiuix(
                                 )
                             }
                         } else if (pullToRefreshState.refreshState == RefreshState.Idle) {
-                            InfiniteProgressIndicator()
+                            me.weishu.kernelsu.ui.component.motion.LoadingSkeleton()
                         }
                     }
                 } else {

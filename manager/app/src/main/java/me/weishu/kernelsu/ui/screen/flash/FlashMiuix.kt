@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +49,7 @@ import me.weishu.kernelsu.ui.util.rememberBlurBackdrop
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import me.weishu.kernelsu.ui.component.passthrough.MiuixIcon as Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import me.weishu.kernelsu.ui.component.passthrough.MiuixText as Text
@@ -98,8 +100,9 @@ fun FlashScreenMiuix(
             )
         },
         floatingActionButton = {
-            if (state.showRebootAction) {
-                val reboot = stringResource(id = state.rebootLabelRes)
+            if (state.flashingStatus == FlashingStatus.SUCCESS) {
+                val isRebootAction = state.showRebootAction
+                val actionColor = if (isLiquidGlassTheme()) colorScheme.primary else colorScheme.onPrimary
                 FloatingActionButton(
                     modifier = Modifier
                         .padding(
@@ -122,15 +125,23 @@ fun FlashScreenMiuix(
                             }
                         ),
                     containerColor = if (isLiquidGlassTheme()) Color.Transparent else colorScheme.primary,
-                    onClick = actions.onReboot,
+                    onClick = {
+                        if (!state.actionInProgress) {
+                            if (isRebootAction) actions.onReboot() else actions.onClose()
+                        }
+                    },
                     shadowElevation = 0.dp,
                     content = {
-                        Icon(
-                            Icons.Rounded.Refresh,
-                            reboot,
-                            Modifier.size(40.dp),
-                            tint = if (isLiquidGlassTheme()) colorScheme.primary else colorScheme.onPrimary
-                        )
+                        if (state.actionInProgress) {
+                            InfiniteProgressIndicator(color = actionColor)
+                        } else {
+                            Icon(
+                                if (isRebootAction) Icons.Rounded.Refresh else Icons.Rounded.Close,
+                                stringResource(if (isRebootAction) state.rebootLabelRes else R.string.close),
+                                Modifier.size(40.dp),
+                                tint = actionColor
+                            )
+                        }
                     },
                 )
             }
@@ -155,9 +166,11 @@ fun FlashScreenMiuix(
                     .verticalScroll(scrollState),
             ) {
                 LaunchedEffect(state.text) {
-                    scrollState.animateScrollTo(scrollState.maxValue)
+                    // Avoid queuing a scroll animation for every appended log line.
+                    scrollState.scrollTo(scrollState.maxValue)
                 }
                 Spacer(Modifier.height(innerPadding.calculateTopPadding()))
+                FlashProgressHeader(state.flashingStatus)
                 Text(
                     modifier = Modifier.padding(8.dp),
                     text = state.text,

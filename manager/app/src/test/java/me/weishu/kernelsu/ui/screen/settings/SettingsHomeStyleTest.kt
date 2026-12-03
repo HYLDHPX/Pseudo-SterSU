@@ -70,7 +70,7 @@ class SettingsHomeStyleTest {
         val pager = settingsSource("SettingsScreen.kt")
         assertTrue(pager.contains("usesDeviceSettingsHome(LocalInterfaceStyle.current) && pageMode.value == SettingsPageMode.Categories"))
         assertTrue(pager.contains("SettingsOverviewScreen("))
-        assertTrue(source.contains("if (sidebarStyle) {\n                                    TextButton(onClick = openSidebar"))
+        assertTrue(Regex("""if \(sidebarStyle\) \{\s+TextButton\(onClick = openSidebar""").containsMatchIn(source))
         assertTrue(source.contains("showDeviceTextEditor && device.editing == null"))
         assertTrue(source.contains("SettingsWallpaperCropDialog("))
         assertTrue(source.contains(".consumeWindowInsets(contentInsets)"))

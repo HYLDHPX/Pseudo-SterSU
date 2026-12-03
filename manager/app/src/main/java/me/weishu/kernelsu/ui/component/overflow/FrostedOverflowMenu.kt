@@ -58,13 +58,22 @@ internal fun FrostedOverflowMenu(
     scrollState: ScrollState = rememberScrollState(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val motion = me.weishu.kernelsu.ui.component.motion.LocalMotionSettings.current
+    val reveal = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(expanded, motion.enabled) {
+        val target = if (expanded) 1f else 0f
+        if (motion.enabled) reveal.animateTo(target, androidx.compose.animation.core.tween(
+            if (expanded) 180 else 120, easing = me.weishu.kernelsu.ui.component.motion.UiMotion.Easing))
+        else reveal.snapTo(target)
+    }
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     val window = currentAppWindowSize()
     val darkMode = isInDarkTheme()
     val contentColor = overflowMenuContentColor(darkMode)
     val canBlur = isRenderEffectSupported()
     val pageBackdrop = LocalOverflowMenuBackdrop.current
     val backdrop = pageBackdrop?.backdrop ?: LocalLiquidGlassBackdrop.current
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape((20f - 4f * reveal.value).dp)
     val hasBlurredBackground = canBlur && (backdrop != null || wallpaper.bitmap != null)
     val opacity = sanitizeOverflowMenuOpacity(wallpaper.opacity)
     // Restore original theme colors and opaque foregrounds even with global UI passthrough.
@@ -85,6 +94,12 @@ internal fun FrostedOverflowMenu(
                     Modifier.widthIn(max = overflowMenuWidth(window.widthDp, window.fontScale).dp)
                         .width(IntrinsicSize.Max)
                         .heightIn(max = overflowMenuMaxHeight(window.heightDp).dp)
+                        .graphicsLayer {
+                            scaleX = 0.965f + 0.035f * reveal.value
+                            scaleY = scaleX
+                            translationY = -4.dp.toPx() * (1f - reveal.value)
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (rtl) 0f else 1f, 0f)
+                        }
                         .clip(shape),
                 ) {
                     // Only the background layer fades; actions and icons stay fully opaque.
@@ -93,7 +108,10 @@ internal fun FrostedOverflowMenu(
                             Box(Modifier.matchParentSize().drawBackdrop(
                                 backdrop = backdrop,
                                 shape = { shape },
-                                effects = { blur(20.dp.toPx(), 20.dp.toPx()) },
+                                effects = {
+                                    val radius = (16.dp * me.weishu.kernelsu.ui.component.liquid.FrostedGlassRole.Menu.blurScale).toPx()
+                                    blur(radius, radius)
+                                },
                             ))
                         }
                         wallpaper.bitmap?.let { bitmap ->
@@ -119,7 +137,9 @@ internal fun FrostedOverflowMenu(
                         LocalContentColor provides contentColor,
                         LocalOverflowMenuOpacity provides opacity,
                     ) {
-                        Column(Modifier.fillMaxWidth().verticalScroll(scrollState)
+                        Column(Modifier.fillMaxWidth().graphicsLayer {
+                            translationY = -3.dp.toPx() * (1f - reveal.value)
+                        }.verticalScroll(scrollState)
                             .padding(MenuDefaults.DropdownMenuGroupContentPadding)) {
                             content()
                         }

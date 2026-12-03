@@ -2,7 +2,7 @@ package me.weishu.kernelsu.ui.screen.colorpalette
 
 import android.annotation.SuppressLint
 import android.os.Build
-import androidx.compose.animation.AnimatedVisibility
+import me.weishu.kernelsu.ui.component.motion.MotionVisibility as AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable

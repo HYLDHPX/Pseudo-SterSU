@@ -1,5 +1,6 @@
 package me.weishu.kernelsu.ui.component
 
+import android.content.Context
 import android.graphics.Matrix
 import android.graphics.ImageDecoder
 import android.graphics.SurfaceTexture
@@ -321,21 +322,9 @@ private fun StartupAnimationImage(
 
     AndroidView(
         modifier = Modifier.fillMaxSize(),
-        factory = { context ->
-            ImageView(context).apply {
-                setBackgroundColor(settings.backgroundArgb.toInt())
-                scaleType = ImageView.ScaleType.MATRIX
-                setImageDrawable(drawable)
-                post { applyStartupImageMatrix(this, drawable, settings) }
-            }
-        },
+        factory = { context -> StartupAnimationImageView(context) },
         update = { imageView ->
-            if (imageView.drawable !== drawable) {
-                imageView.setImageDrawable(drawable)
-            }
-            imageView.setBackgroundColor(settings.backgroundArgb.toInt())
-            imageView.scaleType = ImageView.ScaleType.MATRIX
-            imageView.post { applyStartupImageMatrix(imageView, drawable, settings) }
+            imageView.update(drawable, settings)
         },
     )
 
@@ -359,6 +348,36 @@ private fun StartupAnimationImage(
             delay(settings.durationMillis)
             currentOnFinished()
         }
+    }
+}
+
+internal class StartupAnimationImageView(context: Context) : ImageView(context) {
+    private var settings = StartupAnimationSettings()
+
+    init {
+        layoutParams = ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        )
+        scaleType = ScaleType.MATRIX
+    }
+
+    fun update(drawable: Drawable, settings: StartupAnimationSettings) {
+        this.settings = settings
+        setBackgroundColor(settings.backgroundArgb.toInt())
+        if (this.drawable !== drawable) setImageDrawable(drawable)
+        updateImageMatrix()
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        // A posted task can run before AndroidView is measured. Always position
+        // the first frame after layout, and recalculate on rotation/window resize.
+        updateImageMatrix()
+    }
+
+    private fun updateImageMatrix() {
+        drawable?.let { applyStartupImageMatrix(this, it, settings) }
     }
 }
 

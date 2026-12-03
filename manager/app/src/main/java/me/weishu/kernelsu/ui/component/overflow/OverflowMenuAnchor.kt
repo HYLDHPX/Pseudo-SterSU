@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import me.weishu.kernelsu.ui.component.motion.pressFeedback
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,11 +37,12 @@ internal fun OverflowMenuAnchor(
     val label = stringResource(R.string.overflow_menu_actions)
     val wallpaperLabel = stringResource(R.string.overflow_menu_appearance)
 
+    val interaction = remember { MutableInteractionSource() }
     Box {
         Box(
-            modifier = Modifier.size(48.dp).clip(CircleShape)
+            modifier = Modifier.size(48.dp).clip(CircleShape).pressFeedback(interaction)
                 .combinedClickable(
-                    interactionSource = remember { MutableInteractionSource() },
+                    interactionSource = interaction,
                     indication = LocalIndication.current,
                     role = Role.Button,
                     onClick = { expanded = true },

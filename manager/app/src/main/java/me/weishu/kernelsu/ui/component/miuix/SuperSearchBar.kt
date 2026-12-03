@@ -1,6 +1,6 @@
 package me.weishu.kernelsu.ui.component.miuix
 
-import androidx.compose.animation.AnimatedVisibility
+import me.weishu.kernelsu.ui.component.motion.MotionVisibility as AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -47,6 +47,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
@@ -129,23 +131,23 @@ fun SearchStatus.SearchPager(
         } else {
             max(searchStatus.offsetY, 0.dp)
         },
-        animationSpec = tween(220, easing = FastOutSlowInEasing),
+        animationSpec = tween(me.weishu.kernelsu.ui.component.motion.LocalMotionSettings.current.duration(220), easing = FastOutSlowInEasing),
         label = "SearchPagerTopPadding"
     ) {
         onSearchStatusChange(searchStatus.onAnimationComplete())
     }
     val surfaceAlpha by animateFloatAsState(
         if (searchStatus.shouldExpand()) 1f else 0f,
-        animationSpec = tween(180, easing = FastOutSlowInEasing),
+        animationSpec = tween(me.weishu.kernelsu.ui.component.motion.LocalMotionSettings.current.duration(180), easing = FastOutSlowInEasing),
         label = "SearchPagerSurfaceAlpha"
     )
-    val surfaceColor = colorScheme.surface
+    val surfaceColor = me.weishu.kernelsu.ui.theme.uiPassthroughSurfaceColor(colorScheme.surface)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .zIndex(5f)
-            .drawBehind { drawRect(surfaceColor.copy(alpha = surfaceAlpha)) }
+            .drawBehind { drawRect(surfaceColor.copy(alpha = surfaceAlpha * surfaceColor.alpha)) }
             .semantics { onClick { false } }
             .then(
                 if (!searchStatus.isCollapsed()) {
@@ -163,11 +165,7 @@ fun SearchStatus.SearchPager(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(top = topPadding)
-                .then(
-                    if (!searchStatus.isCollapsed()) Modifier.background(colorScheme.surface)
-                    else Modifier
-                ),
+                .padding(top = topPadding),
             horizontalArrangement = Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -175,7 +173,6 @@ fun SearchStatus.SearchPager(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .background(colorScheme.surface)
                 ) {
                     expandBar(searchStatus, onSearchStatusChange, searchBarTopPadding)
                 }
@@ -190,7 +187,6 @@ fun SearchStatus.SearchPager(
                     fontWeight = FontWeight.Bold,
                     color = colorScheme.primary,
                     modifier = Modifier
-                        .padding(start = 4.dp, end = 16.dp, top = searchBarTopPadding, bottom = 6.dp)
                         .clickable(
                             interactionSource = null,
                             enabled = searchStatus.isExpand(),
@@ -203,6 +199,7 @@ fun SearchStatus.SearchPager(
                                 )
                             )
                         }
+                        .padding(start = 8.dp, end = 16.dp, top = 14.dp, bottom = 14.dp)
                 )
                 run {
                     val navEventState = rememberNavigationEventState(NavigationEventInfo.None)
@@ -247,6 +244,10 @@ fun SearchBar(
 ) {
     val focusRequester = remember { FocusRequester() }
     var textFieldValue by remember { mutableStateOf(TextFieldValue(searchStatus.searchText)) }
+    var focused by remember { mutableStateOf(false) }
+    val focusTint by androidx.compose.animation.animateColorAsState(
+        lerp(colorScheme.surfaceContainerHigh, colorScheme.primary, if (focused) 0.07f else 0f),
+        tween(me.weishu.kernelsu.ui.component.motion.LocalMotionSettings.current.duration(180)), label = "searchFocusTint")
 
     LaunchedEffect(searchStatus.searchText) {
         if (textFieldValue.text != searchStatus.searchText) {
@@ -283,12 +284,14 @@ fun SearchBar(
                         refractionHeight = 12.dp,
                         refractionAmount = 8.dp,
                         strokeAlpha = 0.64f,
+                        role = me.weishu.kernelsu.ui.component.liquid.FrostedGlassRole.Chrome,
                     )
                 } else {
-                    Modifier.background(colorScheme.surfaceContainerHigh, CircleShape)
+                    Modifier.background(me.weishu.kernelsu.ui.theme.uiPassthroughSurfaceColor(focusTint), CircleShape)
                 }
             )
-            .focusRequester(focusRequester),
+            .focusRequester(focusRequester)
+            .onFocusChanged { focused = it.isFocused },
         decorationBox = { innerTextField ->
             Row(
                 modifier = Modifier.fillMaxWidth(),

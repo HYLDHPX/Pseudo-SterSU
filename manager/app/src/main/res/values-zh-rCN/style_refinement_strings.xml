@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rain_soft_thunder">柔和雷光</string>
+    <string name="rain_soft_thunder_summary">降低闪光亮度并放缓起落，卡片与导航同步反射。不改变雨量和音量。</string>
+</resources>

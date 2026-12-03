@@ -1,6 +1,7 @@
 package me.weishu.kernelsu.ui.component
 
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -58,6 +59,33 @@ fun ScrollToTopOnChange(
     }
 }
 
+/** Grid indices identify applications/modules, independent of the current column count. */
+@Composable
+fun ScrollToTopOnChange(
+    listState: LazyGridState,
+    vararg keys: Any?,
+    onScrolledToTop: () -> Unit = {},
+    isBusy: () -> Boolean = { false },
+    observedList: () -> Any?,
+) {
+    val keysList = keys.asList()
+    val sideRef = remember { KeysRef() }
+    SideEffect {
+        val prev = sideRef.value
+        if (prev != null && prev != keysList) listState.requestScrollToItem(0)
+        sideRef.value = keysList
+    }
+    val effectRef = remember { KeysRef() }
+    LaunchedEffect(*keys) {
+        val prev = effectRef.value
+        effectRef.value = keysList
+        if (prev != null && prev != keysList) {
+            scrollToTopAfterListSettles({ listState.requestScrollToItem(0) }, isBusy, observedList)
+            onScrolledToTop()
+        }
+    }
+}
+
 /**
  * Pins the list to the top each frame until [observedList] is quiet for [LIST_QUIET_MILLIS] and
  * [isBusy]() is false (capped by [LIST_SETTLE_TIMEOUT_MS]), overriding LazyColumn's key-based
@@ -67,6 +95,12 @@ fun ScrollToTopOnChange(
 suspend fun scrollToTopAfterListSettles(
     listState: LazyListState,
     isBusy: () -> Boolean = { false },
+    observedList: () -> Any?,
+): Unit = scrollToTopAfterListSettles({ listState.requestScrollToItem(0) }, isBusy, observedList)
+
+private suspend fun scrollToTopAfterListSettles(
+    requestScrollToTop: () -> Unit,
+    isBusy: () -> Boolean,
     observedList: () -> Any?,
 ): Unit = coroutineScope {
     var settled = false
@@ -81,10 +115,10 @@ suspend fun scrollToTopAfterListSettles(
     }
     withTimeoutOrNull(LIST_SETTLE_TIMEOUT_MS.milliseconds) {
         while (!settled) {
-            listState.requestScrollToItem(0)
+            requestScrollToTop()
             withFrameNanos { }
         }
     }
     watcher.cancel()
-    listState.requestScrollToItem(0)
+    requestScrollToTop()
 }

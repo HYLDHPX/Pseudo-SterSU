@@ -44,6 +44,7 @@ fun FlashScreen(flashIt: FlashIt, onBackEnabledChange: (Boolean) -> Unit) {
     var flashingEnabled by rememberSaveable { mutableStateOf(!needJailbreakWarning) }
     var operationRequested by rememberSaveable(flashIt) { mutableStateOf(false) }
     var refreshSent by rememberSaveable(flashIt) { mutableStateOf(false) }
+    var actionInProgress by rememberSaveable(flashIt) { mutableStateOf(false) }
     val logSavedMessage = stringResource(R.string.log_saved)
     val logSaveFailedMessage = stringResource(R.string.log_save_failed)
     val flashErrorCode = stringResource(R.string.flash_error_code)
@@ -91,6 +92,7 @@ fun FlashScreen(flashIt: FlashIt, onBackEnabledChange: (Boolean) -> Unit) {
         flashingStatus = executionState.status,
         showJailbreakWarning = needJailbreakWarning && !flashingEnabled,
         rebootLabelRes = if (softReboot) R.string.reboot_soft else R.string.reboot,
+        actionInProgress = actionInProgress,
     )
     val actions = FlashScreenActions(
         onBack = dropUnlessResumed {
@@ -100,6 +102,7 @@ fun FlashScreen(flashIt: FlashIt, onBackEnabledChange: (Boolean) -> Unit) {
             showMessage(it)
         },
         onReboot = {
+            actionInProgress = true
             KernelStatusEvents.requestRefresh()
             scope.launch {
                 withContext(Dispatchers.IO) {
@@ -107,6 +110,7 @@ fun FlashScreen(flashIt: FlashIt, onBackEnabledChange: (Boolean) -> Unit) {
                 }
             }
         },
+        onClose = dropUnlessResumed { if (!flashInProgress) navigator.pop() },
         onConfirmJailbreakWarning = { flashingEnabled = true },
         onDismissJailbreakWarning = dropUnlessResumed { navigator.pop() },
     )

@@ -1,6 +1,6 @@
 package me.weishu.kernelsu.ui.screen.home
 
-import androidx.compose.animation.AnimatedVisibility
+import me.weishu.kernelsu.ui.component.motion.MotionVisibility as AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -56,6 +56,7 @@ import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.InterfaceStyle
 import me.weishu.kernelsu.ui.LocalInterfaceStyle
 import me.weishu.kernelsu.ui.component.WarningLevel
+import me.weishu.kernelsu.ui.component.AdaptiveHomeLayout
 import me.weishu.kernelsu.ui.component.dialog.rememberConfirmDialog
 import me.weishu.kernelsu.ui.component.material.ExpressiveScaffold
 import me.weishu.kernelsu.ui.component.material.ExpressiveTopAppBar
@@ -165,21 +166,31 @@ private fun HomePagerMaterialContent(
             if (state.showRootWarning) {
                 WarningCard(stringResource(id = R.string.grant_root_failed))
             }
-            if (sidebarHomeLayout == SidebarHomeLayout.StatusCards) {
-                SidebarStatusCards(state = state, actions = actions)
-            } else {
-                StatusCard(state = state, actions = actions)
-                if (state.isKernelActive) {
-                    MaterialMetricCards(state = state, actions = actions)
-                }
-                InfoCard(systemInfo = state.systemInfo)
-            }
-            if (state.showHomeSupportCard) {
-                DonateCard(onOpenUrl = actions.onOpenUrl)
-            }
-            if (state.showHomeLearnCard) {
-                LearnMoreCard(onOpenUrl = actions.onOpenUrl)
-            }
+            AdaptiveHomeLayout(
+                spacing = 13.dp,
+                dualPane = sidebarHomeLayout != SidebarHomeLayout.StatusCards,
+                primary = {
+                    if (sidebarHomeLayout == SidebarHomeLayout.StatusCards) {
+                        SidebarStatusCards(state = state, actions = actions)
+                    } else {
+                        StatusCard(state = state, actions = actions)
+                        if (state.isKernelActive) {
+                            MaterialMetricCards(state = state, actions = actions)
+                        }
+                    }
+                },
+                detail = {
+                    if (sidebarHomeLayout != SidebarHomeLayout.StatusCards) {
+                        InfoCard(systemInfo = state.systemInfo)
+                    }
+                    if (state.showHomeSupportCard) {
+                        DonateCard(onOpenUrl = actions.onOpenUrl)
+                    }
+                    if (state.showHomeLearnCard) {
+                        LearnMoreCard(onOpenUrl = actions.onOpenUrl)
+                    }
+                },
+            )
             Spacer(Modifier.height(bottomInnerPadding))
         }
     }
@@ -479,12 +490,14 @@ private fun MaterialMetricCard(
                 maxLines = 1,
             )
             Spacer(Modifier.height(4.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.headlineMedium,
-                color = primaryColor,
-                maxLines = 1,
-            )
+            me.weishu.kernelsu.ui.component.motion.MotionContent(value) { displayedValue ->
+                Text(
+                    text = displayedValue,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = primaryColor,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

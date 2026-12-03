@@ -1,11 +1,5 @@
 package me.weishu.kernelsu.ui.component.pixel
 
-import android.animation.ValueAnimator
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -77,14 +71,10 @@ fun PixelBackdrop(modifier: Modifier = Modifier) {
 
 @Composable
 private fun rememberPixelSceneProgress(theme: InterfaceStyleTheme?): Float {
-    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
-    if (!animationsEnabled || theme == null || theme.scene.speed <= 0f) return STATIC_PIXEL_SCENE_PROGRESS
-    val transition = rememberInfiniteTransition(label = "externalPixelScene")
-    val progress by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(theme.scene.cycleMillis, easing = LinearEasing)),
-        label = "externalPixelSceneProgress",
+    val progress by me.weishu.kernelsu.ui.component.motion.rememberAmbientPhase(
+        cycleMillis = theme?.scene?.cycleMillis ?: 12_000,
+        enabled = theme != null && theme.scene.speed > 0f,
+        initialValue = STATIC_PIXEL_SCENE_PROGRESS,
     )
     return progress
 }

@@ -32,7 +32,8 @@ class ThemeStoreSidebarTest {
                 defaultSidebarPalette(SidebarMaterial.NeumorphicGlass, false).copy(background = 0xFF123456)),
             homeLayout = SidebarHomeLayout.StatusCards,
             homeCards = SidebarHomeCards().withStyle(SidebarHomeCardId.StatusHero, true,
-                defaultSidebarHomeCardStyle(true).copy(imageUri = "content://private/card.png", inheritImage = false)),
+                defaultSidebarHomeCardStyle(true).copy(imageUri = "content://private/card.png", inheritImage = false,
+                    corners = HomeCardCorners(0, 8, 16, 32))),
             weatherApi = SidebarWeatherConfig(enabled = true, url = "https://private.example/api?key=secret",
                 headerName = "Authorization", headerValue = "private-weather-token", latitude = "34.12"),
         ).normalized()

@@ -2,12 +2,6 @@ package me.weishu.kernelsu.ui.component
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import me.weishu.kernelsu.ui.component.passthrough.Image
 import androidx.compose.foundation.layout.Box
@@ -104,16 +98,7 @@ fun NightBackgroundEffectOverlay(
     val stars = remember(effect) {
         List(spec.starCount) { index -> NightStar.create(index, effect.value.hashCode()) }
     }
-    val transition = rememberInfiniteTransition(label = "nightBackground")
-    val progress by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = spec.cycleMillis, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "nightBackgroundProgress",
-    )
+    val progress by me.weishu.kernelsu.ui.component.motion.rememberAmbientPhase(spec.cycleMillis, initialValue = 0f)
 
     Canvas(modifier = modifier.fillMaxSize()) {
         if (!passthrough) {

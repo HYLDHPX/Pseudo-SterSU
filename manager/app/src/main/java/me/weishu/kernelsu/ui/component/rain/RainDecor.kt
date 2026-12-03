@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.isActive
 import me.weishu.kernelsu.ui.component.rememberSystemAnimationsEnabled
+import me.weishu.kernelsu.ui.component.motion.surfaceTouchLight
 import me.weishu.kernelsu.ui.theme.LocalUiPassthroughSettings
 import me.weishu.kernelsu.ui.theme.isInDarkTheme
 import me.weishu.kernelsu.ui.util.InterfaceStyleTheme
@@ -56,8 +57,9 @@ fun rememberRainSceneProgress(
     style: RainStyle,
     theme: InterfaceStyleTheme? = null,
     settings: RainSettings = RainSettings(scene = style),
+    cycleMillis: Int = RainSceneSpec.fromSettings(settings).cycleMillis,
 ): State<Float> {
-    return rememberRainProgress(enabled, RainSceneSpec.fromSettings(settings).cycleMillis)
+    return rememberRainProgress(enabled, cycleMillis)
 }
 
 @Composable
@@ -70,7 +72,7 @@ private fun rememberRainProgress(enabled: Boolean, cycleMillis: Int): State<Floa
     val animations = rememberSystemAnimationsEnabled()
     val progress = remember { RainSceneClock() }
     val currentCycle by rememberUpdatedState(cycleMillis)
-    SideEffect { progress.running = enabled && resumed && animations }
+    SideEffect { progress.running = enabled && resumed && animations && cycleMillis > 0 }
     LaunchedEffect(enabled, resumed, animations) {
         if (enabled && resumed && animations) {
             var previous = withFrameNanos { it }
@@ -95,12 +97,12 @@ fun RainBackdrop(modifier: Modifier = Modifier, overlayOnly: Boolean = false) {
     val covered = LocalRainCoveredByWallpaper.current
     if (!settings.drawingEnabled(covered)) return
     val palette = rainPalette(settings, isInDarkTheme())
-    val spec = remember(settings) { RainSceneSpec.fromSettings(settings) }
+    val spec = LocalRainRenderSpec.current ?: remember(settings) { RainSceneSpec.fromSettings(settings) }
     val progress = LocalRainSceneProgress.current
     Box(modifier.fillMaxSize().drawWithCache {
         val drops = rainParticles(rainViewportDropCount(spec.dropCount, size, density), settings.scene)
         val streaks = drops.mapIndexed { index, drop -> rainStreakPaint(drop, index, spec, palette, false, this) }
-        val random = Random(settings.scene.value.hashCode() xor IMPACT_SEED)
+        val random = Random(IMPACT_SEED)
         // One impact per visible streak keeps the ripple field proportional to the rain.
         val impacts = drops.map { drop ->
             RainImpact(
@@ -207,13 +209,15 @@ fun Modifier.rainCardDecoration(
             val edgePaints = rainSurfacePaints(size, this, palette, height, seed = seed)
             onDrawWithContent {
                 val seconds = if (motionEnabled) progress.rainSeconds() else 0f
-                if (drawInterior) drawRainCardInterior(settings.cardInterior, palette, interior, paints, seconds, seed)
-                drawContent()
                 val thunder = rainThunderPulse(settings, seconds, thunderAllowed)
+                if (drawInterior) drawRainCardInterior(settings.cardInterior, palette, interior, paints, seconds, seed)
+                if (thunder > 0f) drawRect(paints.topLight, alpha = thunder * edge * 0.45f)
+                drawContent()
                 drawRainCardFrame(settings.cardBorder, palette, edge * (0.85f + thunder * 0.15f), paints)
                 if (height > 0f) drawRainSurfaceDecoration(settings.cardSurface, palette, seconds, edge, edgePaints)
             }
         }
+        .surfaceTouchLight(palette.highlight, enabled = settings.surfaceInteraction && settings.motion)
 }
 
 @Composable

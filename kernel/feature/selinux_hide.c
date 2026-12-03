@@ -3,7 +3,10 @@
 #include "linux/jump_label.h"
 #include "linux/rcupdate.h"
 #include "selinux/sepolicy.h"
+#include "selinux/selinux.h"
 #include "ss/policydb.h"
+#include <linux/audit.h>
+#include <linux/capability.h>
 #include <linux/cred.h>
 #include <linux/cpu.h>
 #include <linux/memory.h>
@@ -16,6 +19,8 @@
 #include <net/genetlink.h>
 #include <linux/moduleparam.h>
 #include <linux/mutex.h>
+#include <linux/security.h>
+#include <linux/xattr.h>
 // security/selinux/include/security.h
 #include <security.h>
 #include <ss/context.h>
@@ -30,6 +35,7 @@
 #include "ksu.h"
 #include "policy/feature.h"
 #include "hook/lsm_hook.h"
+#include "util.h"
 
 static DEFINE_MUTEX(selinux_hide_mutex);
 static bool ksu_selinux_hide_enabled __read_mostly = false;
@@ -75,16 +81,25 @@ static void (*security_dump_masked_av_fn)(struct policydb *policydb, struct cont
 static void (*context_struct_compute_av_fn)(struct policydb *policydb, struct context *scontext,
                                             struct context *tcontext, u16 tclass, struct av_decision *avd,
                                             struct extended_perms *xperms) = NULL;
+static int (*cap_capable_fn)(const struct cred *cred, struct user_namespace *targ_ns, int cap,
+                             unsigned int opts) = NULL;
+static void (*audit_log_n_untrustedstring_fn)(struct audit_buffer *ab, const char *string, size_t len) = NULL;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+static int (*security_validate_transition_fn)(u32 oldsid, u32 newsid, u32 tasksid, u16 tclass) = NULL;
+#else
+static int (*security_validate_transition_fn)(struct selinux_state *state, u32 oldsid, u32 newsid, u32 tasksid,
+                                              u16 tclass) = NULL;
+#endif
 
 static write_op_fn *context_write, *access_write;
 static write_op_fn orig_context_write, orig_access_write;
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
-#define ksu_avc_has_perm_compat(...) avc_has_perm(__VA_ARGS__)
 #define ksu_security_bounded_transition_compat(...) security_bounded_transition(__VA_ARGS__)
+#define ksu_security_validate_transition_compat(...) security_validate_transition_fn(__VA_ARGS__)
 #else
-#define ksu_avc_has_perm_compat(...) avc_has_perm(&selinux_state, __VA_ARGS__)
 #define ksu_security_bounded_transition_compat(...) security_bounded_transition(&selinux_state, __VA_ARGS__)
+#define ksu_security_validate_transition_compat(...) security_validate_transition_fn(&selinux_state, __VA_ARGS__)
 #endif
 
 static ssize_t my_write_context(struct file *file, char *buf, size_t size)
@@ -310,11 +325,163 @@ call_orig:
     return ((setprocattr_fn)selinux_setprocattr_hook.original)(name, value, size);
 }
 
+static int (*inode_doinit_with_dentry_fn)(struct inode *inode, struct dentry *dentry);
+static struct ksu_lsm_hook selinux_inode_setxattr_hook;
+typedef typeof(((union security_list_options *)0)->inode_setxattr) inode_setxattr_fn;
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 3, 0)
+static int __nocfi my_inode_setxattr(struct mnt_idmap *idmap, struct dentry *dentry, const char *name,
+                                     const void *value, size_t size, int flags)
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0)
+static int __nocfi my_inode_setxattr(struct user_namespace *mnt_userns, struct dentry *dentry, const char *name,
+                                     const void *value, size_t size, int flags)
+#else
+static int __nocfi my_inode_setxattr(struct dentry *dentry, const char *name, const void *value, size_t size, int flags)
+#endif
+{
+    struct inode *inode = d_backing_inode(dentry);
+    struct inode_security_struct *isec;
+    struct superblock_security_struct *sbsec;
+    struct common_audit_data ad;
+    u32 sid = current_sid(), newsid, backup_sid;
+    int rc, backup_rc;
+
+    if (likely(current_uid().val < 10000) || strcmp(name, XATTR_NAME_SELINUX))
+        goto call_orig;
+
+    // Keep native force parsing for callers with CAP_MAC_ADMIN
+    if (!cap_capable_fn || !cap_capable_fn(current_cred(), &init_user_ns, CAP_MAC_ADMIN, CAP_OPT_NOAUDIT))
+        goto call_orig;
+
+    sbsec = ksu_selinux_superblock(inode->i_sb);
+    if (!(sbsec->flags & SBLABEL_MNT))
+        return -EOPNOTSUPP;
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 3, 0)
+    if (!inode_owner_or_capable(idmap, inode))
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0)
+    if (!inode_owner_or_capable(mnt_userns, inode))
+#else
+    if (!inode_owner_or_capable(inode))
+#endif
+        return -EPERM;
+
+    isec = ksu_selinux_inode(inode);
+    if (IS_ERR(isec))
+        return PTR_ERR(isec);
+    // Match backing_inode_security: keep old label if reload fails
+    if (READ_ONCE(isec->initialized) != LABEL_INITIALIZED)
+        inode_doinit_with_dentry_fn(inode, dentry);
+
+    ad.type = LSM_AUDIT_DATA_DENTRY;
+    ad.u.dentry = dentry;
+    rc = ksu_avc_has_perm_compat(sid, isec->sid, isec->sclass, FILE__RELABELFROM, &ad);
+    if (rc)
+        return rc;
+
+    // Keep context parsing after native relabelfrom check
+    rc = security_context_to_sid_live(value, size, &newsid);
+    if (rc == -EAGAIN) {
+        backup_rc = security_context_to_sid_with_policy(backup_sepolicy, value, size, &backup_sid, SECSID_NULL,
+                                                        GFP_KERNEL, &newsid, &rc);
+        rc = backup_rc ?: rc;
+    }
+
+    if (rc == -EINVAL) {
+        struct audit_buffer *ab;
+        size_t audit_size = value ? size : 0;
+
+        if (!audit_log_n_untrustedstring_fn)
+            goto call_orig;
+
+        // Strip only final NUL so embedded NUL bytes remain in audit log
+        if (audit_size && ((const char *)value)[audit_size - 1] == '\0')
+            audit_size--;
+        ab = audit_log_start(audit_context(), GFP_ATOMIC, AUDIT_SELINUX_ERR);
+        if (ab) {
+            audit_log_format(ab, "op=setxattr invalid_context=");
+            audit_log_n_untrustedstring_fn(ab, value, audit_size);
+            audit_log_end(ab);
+        }
+    }
+    if (rc)
+        return rc;
+
+    rc = ksu_avc_has_perm_compat(sid, newsid, isec->sclass, FILE__RELABELTO, &ad);
+    if (rc)
+        return rc;
+    if (!security_validate_transition_fn)
+        goto call_orig;
+    rc = ksu_security_validate_transition_compat(isec->sid, newsid, sid, isec->sclass);
+    if (rc)
+        return rc;
+    return ksu_avc_has_perm_compat(newsid, sbsec->sid, SECCLASS_FILESYSTEM, FILESYSTEM__ASSOCIATE, &ad);
+
+call_orig:
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 3, 0)
+    return ((inode_setxattr_fn)selinux_inode_setxattr_hook.original)(idmap, dentry, name, value, size, flags);
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0)
+    return ((inode_setxattr_fn)selinux_inode_setxattr_hook.original)(mnt_userns, dentry, name, value, size, flags);
+#else
+    return ((inode_setxattr_fn)selinux_inode_setxattr_hook.original)(dentry, name, value, size, flags);
+#endif
+}
+
+static struct ksu_lsm_hook selinux_inode_setxattr_hook =
+    KSU_LSM_HOOK_INIT(inode_setxattr, "selinux_inode_setxattr", my_inode_setxattr, 0);
+
+static int selinux_hide_init_setxattr()
+{
+    int ret;
+
+    ret = ksu_selinux_superblock_init();
+    if (ret)
+        return ret;
+
+    inode_doinit_with_dentry_fn = ksu_resolve_symbol_for_functable_hook("inode_doinit_with_dentry");
+    // Set original before publishing callback to other CPUs
+    selinux_inode_setxattr_hook.original = ksu_resolve_symbol_for_functable_hook("selinux_inode_setxattr");
+    if (!inode_doinit_with_dentry_fn || !selinux_inode_setxattr_hook.original)
+        return -ENOENT;
+    return 0;
+}
+
 static DEFINE_STATIC_KEY_FALSE(fake_status_initialize_key);
 static struct page *fake_status = NULL;
 
-static void initialize_fake_status()
+static void __nocfi initialize_fake_status()
 {
+    if (READ_ONCE(fake_status))
+        return;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
+    if (!selinux_initialized())
+#else
+    if (!selinux_initialized(&selinux_state))
+#endif
+        return;
+
+    /* SELinux creates its status page lazily. The getter takes status_lock,
+     * so call it before locking to capture the pristine page at second_stage. */
+    if (!READ_ONCE(selinux_state.status_page)) {
+        typeof(&selinux_kernel_status_page) get_status_page =
+            ksu_resolve_symbol_for_functable_hook("selinux_kernel_status_page");
+        struct page *status_page;
+
+        if (!get_status_page) {
+            pr_warn("initialize_fake_status: status page helper unavailable\n");
+            return;
+        }
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
+        status_page = get_status_page();
+#else
+        status_page = get_status_page(&selinux_state);
+#endif
+        if (!status_page) {
+            pr_err("initialize_fake_status: failed to allocate native status page\n");
+            return;
+        }
+    }
+
     mutex_lock(&selinux_state.status_lock);
     if (fake_status)
         goto out;
@@ -337,8 +504,8 @@ static void initialize_fake_status()
 
     struct selinux_kernel_status *new_status = page_address(new_page);
     memcpy(new_status, status, sizeof(*status));
-    if (ksu_late_loaded) {
-        // In late_load mode the loader may have reloaded sepolicy before us,
+    if (ksu_late_loaded || READ_ONCE(backup_sepolicy)) {
+        // Late load or a delayed retry may follow a KernelSU policy reload,
         // so the captured page is not stock. Serve what a stock boot ends
         // with instead: creation sentinel below 6.10, one load plus one
         // setenforce above.
@@ -392,12 +559,18 @@ static int ksu_selinux_hide_enable()
         pr_err("no backup sepolicy available, please save feature and reboot to retry!\n");
         return -EAGAIN;
     }
+    initialize_fake_status();
     mutex_lock(&selinux_state.status_lock);
     status_ready = fake_status != NULL;
     mutex_unlock(&selinux_state.status_lock);
     if (!status_ready) {
         pr_err("selinux_hide: fake status is not initialized\n");
         return -ENODATA;
+    }
+    ret = selinux_hide_init_setxattr();
+    if (ret) {
+        pr_err("selinux_hide: init: setxattr helpers err: %d\n", ret);
+        return ret;
     }
     selinux_write_op = find_kernel_symbol_exact("write_op");
     if (!selinux_write_op) {
@@ -417,6 +590,19 @@ static int ksu_selinux_hide_enable()
     context_struct_compute_av_fn = find_kernel_symbol_exact("context_struct_compute_av");
     if (!context_struct_compute_av_fn) {
         pr_warn("context_struct_compute_av not found!\n");
+    }
+
+    cap_capable_fn = find_kernel_symbol_exact("cap_capable");
+    if (!cap_capable_fn) {
+        pr_warn("cap_capable not found!\n");
+    }
+    audit_log_n_untrustedstring_fn = find_kernel_symbol_exact("audit_log_n_untrustedstring");
+    if (!audit_log_n_untrustedstring_fn) {
+        pr_warn("audit_log_n_untrustedstring not found!\n");
+    }
+    security_validate_transition_fn = find_kernel_symbol_exact("security_validate_transition");
+    if (!security_validate_transition_fn) {
+        pr_warn("security_validate_transition not found!\n");
     }
 
     context_write = &selinux_write_op[SEL_CONTEXT];
@@ -445,6 +631,12 @@ static int ksu_selinux_hide_enable()
         goto unhook;
     }
 
+    ret = ksu_lsm_hook(&selinux_inode_setxattr_hook);
+    if (ret) {
+        pr_err("selinux_hide: init: selinux_inode_setxattr_hook err: %d\n", ret);
+        goto unhook;
+    }
+
     return 0;
 
 unhook:
@@ -455,6 +647,7 @@ unhook:
 static void ksu_selinux_hide_unhook()
 {
     int ret;
+    ksu_lsm_unhook(&selinux_inode_setxattr_hook);
     if (orig_context_write) {
         ret =
             ksu_patch_text(context_write, &orig_context_write, sizeof(orig_context_write), KSU_PATCH_TEXT_FLUSH_DCACHE);
@@ -539,6 +732,7 @@ void ksu_selinux_hide_handle_second_stage()
 
 void ksu_selinux_hide_handle_post_fs_data()
 {
+    initialize_fake_status();
     static_key_disable(&fake_status_initialize_key.key);
     if (!fake_status) {
         pr_err("selinux_hide: fake status is not initialized after post-fs-data!\n");
@@ -651,11 +845,13 @@ static int string_to_context_struct(struct policydb *pol, struct policydb *orig_
     *p++ = 0;
 
     usrdatum = symtab_search(&pol->p_users, scontextp);
+    // Match native early return for an unknown user
+    // Scanning later fields would add time based on their length
+    if (!usrdatum)
+        goto out;
+    ctx->user = usrdatum->value;
+
     orig_usrdatum = symtab_search(&orig_pol->p_users, scontextp);
-    if (usrdatum)
-        ctx->user = usrdatum->value;
-    else
-        live_valid = false;
     if (orig_usrdatum)
         orig_ctx->user = orig_usrdatum->value;
     else
@@ -672,11 +868,12 @@ static int string_to_context_struct(struct policydb *pol, struct policydb *orig_
     *p++ = 0;
 
     role = symtab_search(&pol->p_roles, scontextp);
+    // Match native early return for an unknown role before scanning type
+    if (!role)
+        goto out;
+    ctx->role = role->value;
+
     orig_role = symtab_search(&orig_pol->p_roles, scontextp);
-    if (role)
-        ctx->role = role->value;
-    else
-        live_valid = false;
     if (orig_role)
         orig_ctx->role = orig_role->value;
     else

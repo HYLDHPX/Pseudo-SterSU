@@ -108,7 +108,8 @@ fun BottomBarMiuix(
     } else if (isRainStyle) {
         rainNavigationContainerColor()
     } else if (isLiquidGlass) {
-        liquidGlassSurfaceColor().copy(alpha = if (activeBlurBackdrop != null) 0.94f else 1f)
+        // BlurredBar paints the wallpaper-only material (including its opaque fallback).
+        Color.Transparent
     } else if (activeBlurBackdrop != null) {
         Color.Transparent
     } else if (isSnowStyle) {
@@ -126,7 +127,9 @@ fun BottomBarMiuix(
                 else -> Modifier
             },
         )
-        BlurredBar(activeBlurBackdrop, blurActive = !isPixelStyle) {
+        val passthrough = LocalUiPassthroughSettings.current
+        BlurredBar(activeBlurBackdrop, blurActive = !isPixelStyle,
+            backgroundOpacity = passthrough.bottomBarOpacity.takeIf { passthrough.enabled }) {
             if (customIcons.hasCustomization) {
                 MiuixCustomNavigationBar(
                     modifier = navigationModifier,

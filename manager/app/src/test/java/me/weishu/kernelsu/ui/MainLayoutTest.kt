@@ -39,9 +39,9 @@ class MainLayoutTest {
 
     @Test
     fun mainPagesStayReadableOnWideWindows() {
-        assertEquals(880.dp, mainPagerContentMaxWidth(MainDestination.Home, sidebarStyle = false))
-        assertEquals(880.dp, mainPagerContentMaxWidth(MainDestination.SuperUser, sidebarStyle = false))
-        assertEquals(880.dp, mainPagerContentMaxWidth(MainDestination.Module, sidebarStyle = false))
+        assertEquals(1120.dp, mainPagerContentMaxWidth(MainDestination.Home, sidebarStyle = false))
+        assertEquals(1120.dp, mainPagerContentMaxWidth(MainDestination.SuperUser, sidebarStyle = false))
+        assertEquals(1120.dp, mainPagerContentMaxWidth(MainDestination.Module, sidebarStyle = false))
         assertEquals(960.dp, mainPagerContentMaxWidth(MainDestination.Kpm, sidebarStyle = false))
         assertEquals(1120.dp, mainPagerContentMaxWidth(MainDestination.Settings, sidebarStyle = false))
         assertEquals(1120.dp, mainPagerContentMaxWidth(MainDestination.Home, sidebarStyle = true))

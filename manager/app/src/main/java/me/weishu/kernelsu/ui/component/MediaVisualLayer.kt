@@ -5,11 +5,6 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -41,19 +36,22 @@ fun MediaVisualLayer(
     content: @Composable BoxScope.(ColorFilter?) -> Unit,
 ) {
     val value = settings.normalized()
-    val phase = rememberMediaMotionPhase(value.motionStyle != MediaMotionStyle.None)
-    val tilt = rememberDeviceTilt(value.motionStyle == MediaMotionStyle.Parallax)
-    val motionScale = when (value.motionStyle) {
+    val motionEnabled = rememberSystemAnimationsEnabled() &&
+        me.weishu.kernelsu.ui.component.motion.LocalMotionSettings.current.ambientEnabled
+    val motionStyle = if (motionEnabled) value.motionStyle else MediaMotionStyle.None
+    val phase = rememberMediaMotionPhase(motionStyle != MediaMotionStyle.None)
+    val tilt = rememberDeviceTilt(motionStyle == MediaMotionStyle.Parallax)
+    val motionScale = when (motionStyle) {
         MediaMotionStyle.SlowZoom -> 1.035f + phase * 0.012f
         MediaMotionStyle.SlowPan, MediaMotionStyle.Parallax -> 1.045f
         MediaMotionStyle.None -> 1f
     }
-    val translationX = when (value.motionStyle) {
+    val translationX = when (motionStyle) {
         MediaMotionStyle.SlowPan -> phase * 10f
         MediaMotionStyle.Parallax -> tilt.x * 8f
         else -> 0f
     }
-    val translationY = when (value.motionStyle) {
+    val translationY = when (motionStyle) {
         MediaMotionStyle.SlowPan -> phase * -5f
         MediaMotionStyle.Parallax -> tilt.y * 8f
         else -> 0f
@@ -99,18 +97,10 @@ fun MediaVisualLayer(
 
 @Composable
 private fun rememberMediaMotionPhase(enabled: Boolean): Float {
-    if (!enabled) return 0f
-    val transition = rememberInfiniteTransition(label = "media-visual-motion")
-    val phase by transition.animateFloat(
-        initialValue = -1f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 14_000),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "media-visual-phase",
+    val phase by me.weishu.kernelsu.ui.component.motion.rememberAmbientPhase(
+        cycleMillis = 28_000, enabled = enabled, initialValue = 0.25f,
     )
-    return phase
+    return if (enabled) kotlin.math.sin(phase * 2f * Math.PI.toFloat()) else 0f
 }
 
 @Composable

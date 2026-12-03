@@ -2,7 +2,7 @@ package me.weishu.kernelsu.ui.screen.colorpalette
 
 import android.annotation.SuppressLint
 import android.os.Build
-import androidx.compose.animation.AnimatedVisibility
+import me.weishu.kernelsu.ui.component.motion.MotionVisibility as AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut

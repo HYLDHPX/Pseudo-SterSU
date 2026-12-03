@@ -26,7 +26,7 @@ internal fun RainSettings.toRainJson(): JSONObject = JSONObject()
     .put("top_bar_strength", topBarStrength).put("navigation_strength", navigationStrength)
     .put("sidebar_strength", sidebarStrength).put("thunder_interval", thunderInterval)
     .put("rain_through_ui", rainThroughUi).put("foreground_opacity", foregroundOpacity)
-    .put("surface_interaction", surfaceInteraction).put("thunder", thunder)
+    .put("surface_interaction", surfaceInteraction).put("thunder", thunder).put("soft_thunder", softThunder)
     .put("atmosphere", atmosphere).put("atmosphere_weather", atmosphereFollowsWeather)
     .put("sound", sound.value).put("sound_volume", soundVolume)
     .put("wallpaper_rain", wallpaperRain).put("wallpaper_sound", soundWithWallpaper)
@@ -47,7 +47,7 @@ private val RAIN_OPTIONAL_FIELDS = setOf(
     "wallpaper_rain", "wallpaper_sound", "auto_power_save",
     "top_bar_decoration", "navigation_decoration", "sidebar_decoration", "decoration_opacity",
     "card_border", "card_interior",
-    "rain_through_ui", "foreground_opacity", "surface_interaction", "thunder",
+    "rain_through_ui", "foreground_opacity", "surface_interaction", "thunder", "soft_thunder",
     "card_edge_strength", "card_interior_strength", "top_bar_strength", "navigation_strength", "sidebar_strength", "thunder_interval",
 )
 
@@ -108,7 +108,7 @@ internal fun parseRainSettings(json: JSONObject, layout: RainLayout): RainSettin
         cardSurface = RainDecoration.fromValue(
             text("card_surface", RainDecoration.entries.map { it.value }.toSet(), RainDecoration.Wet.value),
         ),
-        cardBorder = RainCardBorder.fromValue(text("card_border", RainCardBorder.entries.map { it.value }.toSet(), RainCardBorder.Double.value)),
+        cardBorder = RainCardBorder.fromValue(text("card_border", RainCardBorder.entries.map { it.value }.toSet(), RainCardBorder.Outline.value)),
         cardInterior = RainCardInterior.fromValue(text("card_interior", RainCardInterior.entries.map { it.value }.toSet(), RainCardInterior.Mist.value)),
         topBarDecoration = RainDecoration.fromValue(text("top_bar_decoration", RainDecoration.entries.map { it.value }.toSet(), RainDecoration.Wet.value)),
         navigationDecoration = RainDecoration.fromValue(text("navigation_decoration", RainDecoration.entries.map { it.value }.toSet(), RainDecoration.Ripples.value)),
@@ -124,6 +124,7 @@ internal fun parseRainSettings(json: JSONObject, layout: RainLayout): RainSettin
         foregroundOpacity = if (json.has("foreground_opacity")) number("foreground_opacity", 0f..1f) else 0.65f,
         surfaceInteraction = flag("surface_interaction", true),
         thunder = flag("thunder", true),
+        softThunder = flag("soft_thunder"),
         sound = RainSound.fromValue(
             text("sound", RainSound.entries.map { it.value }.toSet(), RainSound.Off.value),
         ),

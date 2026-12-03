@@ -1,11 +1,5 @@
 package me.weishu.kernelsu.ui.component.pixel
 
-import android.animation.ValueAnimator
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
@@ -30,18 +24,10 @@ fun rememberPixelCardMotionProgress(
     enabled: Boolean,
     theme: InterfaceStyleTheme? = null,
 ): State<Float> {
-    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
-    if (!enabled || !animationsEnabled) {
-        return remember { mutableFloatStateOf(STATIC_PIXEL_CARD_MOTION_PROGRESS) }
-    }
-    val transition = rememberInfiniteTransition(label = "pixelCardMotion")
-    return transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            tween(theme?.scene?.cycleMillis ?: PIXEL_CARD_MOTION_CYCLE_MILLIS, easing = LinearEasing),
-        ),
-        label = "pixelCardMotionProgress",
+    return me.weishu.kernelsu.ui.component.motion.rememberAmbientPhase(
+        cycleMillis = theme?.scene?.cycleMillis ?: PIXEL_CARD_MOTION_CYCLE_MILLIS,
+        enabled = enabled,
+        initialValue = STATIC_PIXEL_CARD_MOTION_PROGRESS,
     )
 }
 

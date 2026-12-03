@@ -63,7 +63,7 @@ enum class RainCardBorder(val value: String, @StringRes val labelRes: Int) {
     Dashed("dashed", R.string.rain_card_border_dashed);
 
     companion object {
-        fun fromValue(value: String?): RainCardBorder = entries.firstOrNull { it.value == value } ?: Double
+        fun fromValue(value: String?): RainCardBorder = entries.firstOrNull { it.value == value } ?: Outline
     }
 }
 
@@ -115,7 +115,7 @@ data class RainSettings(
     val atmosphere: Boolean = false,
     val atmosphereFollowsWeather: Boolean = false,
     val cardSurface: RainDecoration = RainDecoration.Wet,
-    val cardBorder: RainCardBorder = RainCardBorder.Double,
+    val cardBorder: RainCardBorder = RainCardBorder.Outline,
     val cardInterior: RainCardInterior = RainCardInterior.Mist,
     val topBarDecoration: RainDecoration = RainDecoration.Wet,
     val navigationDecoration: RainDecoration = RainDecoration.Ripples,
@@ -130,6 +130,7 @@ data class RainSettings(
     val foregroundOpacity: Float = 0.65f,
     val surfaceInteraction: Boolean = true,
     val thunder: Boolean = true,
+    val softThunder: Boolean = false,
     val thunderInterval: Float = 18f,
     val sound: RainSound = RainSound.Off,
     val soundVolume: Float = 0.45f,
@@ -260,6 +261,7 @@ internal fun readRainSettings(preferences: SharedPreferences, active: Boolean = 
         foregroundOpacity = number("foreground_opacity", 0.65f),
         surfaceInteraction = flag("surface_interaction", true),
         thunder = flag("thunder", true),
+        softThunder = flag("soft_thunder", false),
         thunderInterval = number("thunder_interval", 18f),
         sound = RainSound.fromValue(text(key("sound"))),
         soundVolume = number("sound_volume", 0.45f),
@@ -312,6 +314,7 @@ internal fun SharedPreferences.Editor.putRainSettings(settings: RainSettings): S
     putFloat(key("foreground_opacity"), settings.foregroundOpacity)
     putBoolean(key("surface_interaction"), settings.surfaceInteraction)
     putBoolean(key("thunder"), settings.thunder)
+    putBoolean(key("soft_thunder"), settings.softThunder)
     putFloat(key("thunder_interval"), settings.thunderInterval)
     remove(key("auto_power_save"))
     putString(key("sound"), settings.sound.value)

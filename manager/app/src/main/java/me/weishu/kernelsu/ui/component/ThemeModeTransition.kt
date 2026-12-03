@@ -18,21 +18,27 @@ import androidx.compose.ui.graphics.lerp
 
 private val LightTransitionColor = Color(0xFFF5F7FA)
 private val DarkTransitionColor = Color(0xFF10131A)
-private const val TRANSITION_DURATION_MS = 420
-private const val TRANSITION_MAX_ALPHA = 0.38f
+private const val TRANSITION_DURATION_MS = 220
+private const val TRANSITION_MAX_ALPHA = 0.24f
 
 @Composable
 fun ThemeModeTransitionOverlay(
     darkMode: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val motion = me.weishu.kernelsu.ui.component.motion.LocalMotionSettings.current
     val targetColor = if (darkMode) DarkTransitionColor else LightTransitionColor
     val progress = remember { Animatable(1f) }
     var fromColor by remember { mutableStateOf(targetColor) }
     var toColor by remember { mutableStateOf(targetColor) }
     var initialized by remember { mutableStateOf(false) }
 
-    LaunchedEffect(darkMode) {
+    LaunchedEffect(darkMode, motion.enabled) {
+        if (!motion.enabled) {
+            progress.snapTo(1f)
+            initialized = true
+            return@LaunchedEffect
+        }
         if (!initialized) {
             initialized = true
             return@LaunchedEffect
@@ -47,7 +53,7 @@ fun ThemeModeTransitionOverlay(
         progress.animateTo(
             targetValue = 1f,
             animationSpec = tween(
-                durationMillis = TRANSITION_DURATION_MS,
+                durationMillis = motion.duration(TRANSITION_DURATION_MS),
                 easing = FastOutSlowInEasing,
             ),
         )
@@ -55,7 +61,7 @@ fun ThemeModeTransitionOverlay(
 
     val transitionProgress = progress.value.coerceIn(0f, 1f)
     val alpha = ((1f - transitionProgress) * TRANSITION_MAX_ALPHA).coerceIn(0f, 1f)
-    if (initialized && alpha > 0.001f) {
+    if (motion.enabled && initialized && alpha > 0.001f) {
         Box(
             modifier = modifier
                 .fillMaxSize()

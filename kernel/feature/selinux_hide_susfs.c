@@ -1,4 +1,5 @@
 #include "selinux_hide.h"
+#include "infra/symbol_resolver.h"
 #include "selinux/sepolicy.h"
 #include <linux/cred.h>
 #include <linux/cpu.h>
@@ -56,8 +57,38 @@ struct selinux_state fake_state;
 DEFINE_STATIC_KEY_FALSE(fake_status_initialize_key);
 struct page *fake_status = NULL;
 
-void initialize_fake_status()
+void __nocfi initialize_fake_status()
 {
+    if (READ_ONCE(fake_status))
+        return;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
+    if (!selinux_initialized())
+#else
+    if (!selinux_initialized(&selinux_state))
+#endif
+        return;
+
+    /* The native getter initializes the page lazily and locks status_lock. */
+    if (!READ_ONCE(selinux_state.status_page)) {
+        typeof(&selinux_kernel_status_page) get_status_page =
+            ksu_resolve_symbol_for_functable_hook("selinux_kernel_status_page");
+        struct page *status_page;
+
+        if (!get_status_page) {
+            pr_warn("initialize_fake_status: status page helper unavailable\n");
+            return;
+        }
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
+        status_page = get_status_page();
+#else
+        status_page = get_status_page(&selinux_state);
+#endif
+        if (!status_page) {
+            pr_err("initialize_fake_status: failed to allocate native status page\n");
+            return;
+        }
+    }
+
     mutex_lock(&selinux_state.status_lock);
     if (READ_ONCE(fake_status))
         goto out;
@@ -80,7 +111,8 @@ void initialize_fake_status()
 
     struct selinux_kernel_status *new_status = page_address(new_page);
     memcpy(new_status, status, sizeof(*status));
-    if (ksu_late_loaded) {
+    /* A delayed retry, like late load, may follow a KernelSU policy reload. */
+    if (ksu_late_loaded || READ_ONCE(backup_sepolicy)) {
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 10, 0)
         new_status->sequence = 4;
         new_status->policyload = 1;
@@ -111,6 +143,7 @@ void ksu_selinux_hide_handle_second_stage()
 
 void ksu_selinux_hide_handle_post_fs_data()
 {
+    initialize_fake_status();
     static_key_disable(&fake_status_initialize_key.key);
     if (!READ_ONCE(fake_status))
         pr_err("selinux_hide: fake status is not initialized after post-fs-data!\n");
@@ -126,6 +159,7 @@ static int ksu_selinux_hide_enable()
         return -EAGAIN;
     }
 
+    initialize_fake_status();
     mutex_lock(&selinux_state.status_lock);
     status_ready = READ_ONCE(fake_status) != NULL;
     mutex_unlock(&selinux_state.status_lock);

@@ -1,6 +1,6 @@
 package me.weishu.kernelsu.ui.screen.superuser
 
-import androidx.compose.animation.AnimatedVisibility
+import me.weishu.kernelsu.ui.component.motion.MotionVisibility as AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
@@ -28,9 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -59,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.model.AppInfo
 import me.weishu.kernelsu.ui.component.AppIconImage
+import me.weishu.kernelsu.ui.component.AdaptiveCardList
 import me.weishu.kernelsu.ui.component.ScrollToTopOnChange
 import me.weishu.kernelsu.ui.component.SearchStatus
 import me.weishu.kernelsu.ui.component.liquid.globalLiquidGlassSurface
@@ -104,7 +104,7 @@ fun SuperUserPagerMiuix(
 ) {
     val searchStatus = uiState.searchStatus
     val enableBlur = LocalEnableBlur.current
-    val lazyListState = rememberLazyListState()
+    val lazyListState = rememberLazyGridState()
     var scrollBeforeSearch by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     LaunchedEffect(searchStatus.searchText) {
         if (searchStatus.searchText.isNotBlank()) {
@@ -134,7 +134,6 @@ fun SuperUserPagerMiuix(
         topBar = {
             BlurredBar(backdrop) {
                 TopAppBar(
-                        modifier = Modifier.padding(top = 8.dp),
                         color = topBarColors.container,
                         titleColor = topBarColors.content,
                         title = stringResource(R.string.superuser),
@@ -251,7 +250,9 @@ fun SuperUserPagerMiuix(
                     ),
                 ) {
                     Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
-                        LazyColumn(
+                        AdaptiveCardList(
+                            items = visibleApps,
+                            key = { it.uid },
                             state = lazyListState,
                             modifier = Modifier
                                 .fillMaxHeight()
@@ -260,21 +261,20 @@ fun SuperUserPagerMiuix(
                                 .nestedScroll(scrollBehavior.nestedScrollConnection),
                             contentPadding = PaddingValues(
                                 top = innerPadding.calculateTopPadding() + 12.dp,
-                                start = innerPadding.calculateStartPadding(layoutDirection),
-                                end = innerPadding.calculateEndPadding(layoutDirection)
+                                start = innerPadding.calculateStartPadding(layoutDirection) + 12.dp,
+                                end = innerPadding.calculateEndPadding(layoutDirection) + 12.dp,
+                                bottom = bottomInnerPadding + 16.dp,
                             ),
-                            overscrollEffect = null,
-                        ) {
+                            emptyContent = {
                             if (isSearching && visibleApps.isEmpty() && searchStatus.resultStatus == SearchStatus.ResultStatus.EMPTY) {
-                                item(key = "search-empty") {
                                     Text(
                                         text = stringResource(R.string.superuser_empty),
                                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
                                         color = colorScheme.onSurfaceVariantSummary,
                                     )
-                                }
                             }
-                            items(visibleApps, key = { it.uid }, contentType = { "group" }) { group ->
+                            },
+                        ) { group ->
                                 val expandedSet = if (isSearching) expandedSearchUids else expandedUids
                                 val expanded = expandedSet.value.contains(group.uid)
                                 Column {
@@ -305,10 +305,6 @@ fun SuperUserPagerMiuix(
                                         }
                                     }
                                 }
-                            }
-                            item {
-                                Spacer(Modifier.height(bottomInnerPadding))
-                            }
                         }
                     }
                 }
@@ -337,7 +333,7 @@ private fun SuperUserStateContent(
         contentAlignment = Alignment.Center
     ) {
         when {
-            !uiState.hasLoaded || uiState.isRefreshing -> InfiniteProgressIndicator()
+            !uiState.hasLoaded || uiState.isRefreshing -> me.weishu.kernelsu.ui.component.motion.LoadingSkeleton()
             uiState.error != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(text = stringResource(R.string.superuser_failed_to_load), color = colorScheme.onSurfaceVariantSummary, fontSize = 16.sp)
                 Spacer(Modifier.height(12.dp))
@@ -436,8 +432,7 @@ private fun GroupItem(
     Card(
         cornerRadius = pixelAwareMiuixCardCornerRadius(16.dp),
         modifier = Modifier
-            .padding(horizontal = 16.dp)
-            .padding(bottom = 8.dp)
+            .fillMaxWidth()
             .globalLiquidGlassSurface(
                 shape = cardShape,
                 surfaceAlpha = 0.58f,

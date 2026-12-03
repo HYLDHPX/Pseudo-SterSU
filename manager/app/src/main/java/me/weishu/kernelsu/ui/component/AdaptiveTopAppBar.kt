@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import me.weishu.kernelsu.ui.component.liquid.globalLiquidGlassSurface
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -40,13 +42,24 @@ fun AdaptiveTopAppBar(
     actionIconPadding: Dp = TopAppBarDefaults.ActionIconPadding,
     bottomContent: @Composable () -> Unit = {},
 ) {
-    val effectiveColor = if (me.weishu.kernelsu.ui.component.rain.isRainInterfaceStyle()) {
+    val targetColor = if (me.weishu.kernelsu.ui.component.rain.isRainInterfaceStyle()) {
         me.weishu.kernelsu.ui.theme.immersiveTopBarColor(color)
     } else color
-    val decoratedModifier = modifier.rainChromeDecoration(RainChromeArea.TopBar)
-    if (currentAppWindowSize().compactNavigation) {
+    val motion = me.weishu.kernelsu.ui.component.motion.LocalMotionSettings.current
+    val effectiveColor by androidx.compose.animation.animateColorAsState(targetColor,
+        androidx.compose.animation.core.tween(motion.duration(180)), label = "topBarMaterial")
+    val glass = me.weishu.kernelsu.ui.component.liquid.isLiquidGlassTheme()
+    val painted = me.weishu.kernelsu.ui.component.liquid.LocalGlassChromePainted.current
+    val passthrough = me.weishu.kernelsu.ui.theme.LocalUiPassthroughSettings.current
+    val decoratedModifier = modifier
+        .then(if (painted) Modifier else Modifier.globalLiquidGlassSurface(shape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
+            role = me.weishu.kernelsu.ui.component.liquid.FrostedGlassRole.Chrome, touchLight = false,
+            surfaceAlphaOverride = passthrough.topBarOpacity.takeIf { passthrough.enabled }))
+        .rainChromeDecoration(RainChromeArea.TopBar)
+    val window = currentAppWindowSize()
+    if (window.compactNavigation || window.widthDp >= 840f) {
         SmallTopAppBar(
-            title = title, modifier = decoratedModifier, color = effectiveColor, titleColor = titleColor,
+            title = title, modifier = decoratedModifier, color = if (glass) Color.Transparent else effectiveColor, titleColor = titleColor,
             subtitle = subtitle, subtitleColor = subtitleColor,
             navigationIcon = navigationIcon, actions = { AdaptiveTopBarActions(actions) },
             scrollBehavior = scrollBehavior, defaultWindowInsetsPadding = defaultWindowInsetsPadding,
@@ -55,10 +68,10 @@ fun AdaptiveTopAppBar(
         )
     } else {
         MiuixTopAppBar(
-            title = title, modifier = decoratedModifier, color = effectiveColor, titleColor = titleColor,
+            title = title, modifier = decoratedModifier, color = if (glass) Color.Transparent else effectiveColor, titleColor = titleColor,
             largeTitle = largeTitle, largeTitleColor = largeTitleColor,
             subtitle = subtitle, subtitleColor = subtitleColor,
-            navigationIcon = navigationIcon, actions = actions, scrollBehavior = scrollBehavior,
+            navigationIcon = navigationIcon, actions = { AdaptiveTopBarActions(actions) }, scrollBehavior = scrollBehavior,
             defaultWindowInsetsPadding = defaultWindowInsetsPadding, titlePadding = titlePadding,
             navigationIconPadding = navigationIconPadding, actionIconPadding = actionIconPadding,
             bottomContent = bottomContent,

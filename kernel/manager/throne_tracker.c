@@ -360,7 +360,7 @@ static bool is_uid_exist(uid_t uid, char *package, void *data)
     return false;
 }
 
-static bool load_packages_list(struct list_head *uid_list)
+static bool load_packages_list(struct list_head *uid_list, bool *complete)
 {
     struct file *file;
     char chr = 0;
@@ -368,7 +368,9 @@ static bool load_packages_list(struct list_head *uid_list)
     loff_t line_start = 0;
     char buf[KSU_MAX_PACKAGE_NAME];
     bool valid = true;
+    unsigned int line_number = 1;
 
+    *complete = true;
     file = filp_open(SYSTEM_PACKAGES_LIST_PATH, O_RDONLY, 0);
     if (IS_ERR(file)) {
         pr_err("%s: open " SYSTEM_PACKAGES_LIST_PATH " failed: %ld\n",
@@ -382,43 +384,67 @@ static bool load_packages_list(struct list_head *uid_list)
         char *package;
         char *uid;
         u32 parsed_uid;
+        size_t record_size;
         ssize_t count = kernel_read(file, &chr, sizeof(chr), &pos);
 
         if (!count) {
-            if (pos != line_start)
+            if (pos != line_start) {
+                pr_warn("%s: unterminated record at line %u (offset %lld)\n",
+                        __func__, line_number, (long long)line_start);
                 valid = false;
+            }
             break;
         }
         if (count != sizeof(chr)) {
+            pr_warn("%s: read failed at line %u (offset %lld): %lld\n",
+                    __func__, line_number, (long long)pos,
+                    (long long)count);
             valid = false;
             break;
         }
         if (chr != '\n')
             continue;
 
-        count = kernel_read(file, buf, sizeof(buf) - 1, &line_start);
-        if (count <= 0) {
+        /* Never consume tokens from the next record, even for an empty line. */
+        record_size = min_t(loff_t, pos - line_start, sizeof(buf) - 1);
+        count = kernel_read(file, buf, record_size, &line_start);
+        if (count != (ssize_t)record_size) {
+            pr_warn("%s: record read failed at line %u (offset %lld): %lld\n",
+                    __func__, line_number, (long long)line_start,
+                    (long long)count);
             valid = false;
             break;
         }
         buf[count] = '\0';
         temporary = buf;
-        package = strsep(&temporary, " ");
-        uid = strsep(&temporary, " ");
-        if (!package || !uid || kstrtou32(uid, 10, &parsed_uid)) {
-            valid = false;
-            break;
+        do {
+            package = strsep(&temporary, " \t\r\n");
+        } while (package && !*package);
+        do {
+            uid = strsep(&temporary, " \t\r\n");
+        } while (uid && !*uid);
+        /* A delimiter must terminate the UID within the bounded prefix. */
+        if (!package || !uid || !temporary ||
+            kstrtou32(uid, 10, &parsed_uid)) {
+            pr_warn("%s: invalid package/UID at line %u; skipping record\n",
+                    __func__, line_number);
+            *complete = false;
+            goto next_record;
         }
 
         data = kzalloc(sizeof(*data), GFP_KERNEL);
         if (!data) {
+            pr_warn("%s: allocation failed at line %u\n",
+                    __func__, line_number);
             valid = false;
             break;
         }
         data->uid = parsed_uid;
         strscpy(data->package, package, sizeof(data->package));
         list_add_tail(&data->list, uid_list);
+next_record:
         line_start = pos;
+        line_number++;
     }
     filp_close(file, NULL);
     return valid;
@@ -470,23 +496,28 @@ static void do_track_throne(unsigned int flags)
     struct uid_data *entry, *next;
     struct manager_scan scan = { 0 };
     bool package_list_valid;
+    bool package_list_complete;
     u64 dynamic_manager_generation;
 
     mutex_lock(&throne_scan_lock);
     old_cred = override_creds(ksu_cred);
+    pr_info("Manager scan started: flags=0x%x pid=%d\n",
+            flags, task_pid_nr(current));
     dynamic_manager_generation = ksu_get_dynamic_manager_generation();
-    package_list_valid = load_packages_list(&uid_list);
+    package_list_valid = load_packages_list(&uid_list, &package_list_complete);
     if (!package_list_valid)
         goto out;
 
     if (!(flags & TRACK_THRONE_PRUNE_ONLY) &&
-        ((flags & TRACK_THRONE_FORCE_SEARCH_MGR) ||
+        (!package_list_complete || (flags & TRACK_THRONE_FORCE_SEARCH_MGR) ||
          !known_manager_apks_unchanged(&uid_list,
                                       dynamic_manager_generation))) {
         scan.known_apks = kcalloc(ARRAY_SIZE(known_manager_packages),
                                   sizeof(*scan.known_apks), GFP_KERNEL);
-        if (!scan.known_apks)
+        if (!scan.known_apks) {
+            pr_warn("Manager scan: APK cache allocation failed\n");
             goto prune;
+        }
         pr_info("Searching for manager(s)...\n");
         if (search_managers("/data/app", 2, &uid_list, &scan)) {
             int ret;
@@ -497,7 +528,18 @@ static void do_track_throne(unsigned int flags)
                 goto prune;
             }
 
-            ret = ksu_replace_managers(scan.entries, scan.count);
+            if (package_list_complete) {
+                ret = ksu_replace_managers(scan.entries, scan.count);
+            } else {
+                u16 index;
+
+                /* Each entry still requires a valid package/UID record and
+                 * an authenticated APK. A partial list cannot prove removals. */
+                for (index = 0; index < scan.count; index++)
+                    ksu_register_manager(scan.entries[index].uid,
+                                         scan.entries[index].signature_index);
+                ret = 0;
+            }
 
             if (ret)
                 pr_err("Failed to replace manager registry: %d\n", ret);
@@ -506,12 +548,15 @@ static void do_track_throne(unsigned int flags)
                 ksu_unregister_manager_by_signature_index(
                     KSU_SIGNATURE_INDEX_DYNAMIC_MANAGER);
                 pr_warn("Dynamic manager changed while publishing scan; revoked stale entries\n");
-            } else {
+            } else if (package_list_complete) {
                 memcpy(cached_manager_apks, scan.known_apks,
                        sizeof(cached_manager_apks));
                 cached_dynamic_manager_generation =
                     dynamic_manager_generation;
                 pr_info("Manager search finished: %u manager(s)\n", scan.count);
+            } else {
+                pr_info("Manager search verified %u candidate(s) from valid package records; preserving previous registry\n",
+                        scan.count);
             }
         } else {
             pr_warn("Manager search incomplete; keeping previous registry\n");
@@ -519,7 +564,10 @@ static void do_track_throne(unsigned int flags)
     }
 
 prune:
-    ksu_prune_allowlist(is_uid_exist, &uid_list);
+    if (package_list_complete)
+        ksu_prune_allowlist(is_uid_exist, &uid_list);
+    else
+        pr_warn("Partial packages.list; skipping allowlist pruning\n");
 out:
     kfree(scan.entries);
     kfree(scan.known_apks);
@@ -608,6 +656,9 @@ void track_throne(unsigned int flags)
     throne_scan_pending = true;
     if (throne_scan_queued) {
         spin_unlock_irqrestore(&throne_request_lock, irq_flags);
+        if (flags & TRACK_THRONE_FORCE_SEARCH_MGR)
+            pr_info("Manager scan request merged with pending work: flags=0x%x\n",
+                    flags);
         return;
     }
     throne_scan_queued = true;
@@ -632,8 +683,10 @@ void track_throne(unsigned int flags)
 
     ret = task_work_add(init_task, &request->callback, TWA_RESUME);
     put_task_struct(init_task);
-    if (!ret)
+    if (!ret) {
+        pr_info("Manager scan queued on init: flags=0x%x\n", flags);
         return;
+    }
 
     pr_warn("Unable to defer manager scan: task_work_add failed: %d\n", ret);
     kfree(request);
@@ -657,7 +710,6 @@ void __init ksu_throne_tracker_init(void)
 #if IS_ENABLED(CONFIG_ABK_CONTROL)
 void abk_try_register_manager(void)
 {
-    struct file *file;
     unsigned long flags;
     unsigned long now = jiffies;
 
@@ -675,13 +727,9 @@ void abk_try_register_manager(void)
     abk_last_registration_attempt = now;
     spin_unlock_irqrestore(&abk_registration_lock, flags);
 
-    /* GET_INFO may be called before packages.list is ready. */
-    file = filp_open(SYSTEM_PACKAGES_LIST_PATH, O_RDONLY | O_NOFOLLOW, 0);
-    if (IS_ERR(file))
-        return;
-    filp_close(file, NULL);
-
-    /* Scanning is deferred to init's task context and coalesced by tracker. */
+    /* Unregistered callers cannot read packages.list with their own creds.
+     * Defer the readiness check to do_track_throne(), which uses ksu_cred
+     * and authenticates APK signatures before publishing manager entries. */
     track_throne(TRACK_THRONE_FORCE_SEARCH_MGR);
 }
 #endif

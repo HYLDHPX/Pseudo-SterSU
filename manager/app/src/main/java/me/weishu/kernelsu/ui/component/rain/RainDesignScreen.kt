@@ -275,6 +275,13 @@ fun RainDesignScreen() {
                     RainToggle(stringResource(R.string.rain_thunder), settings.thunder) { value ->
                         update { it.copy(thunder = value) }
                     }
+                    if (settings.thunder) {
+                        RainToggle(stringResource(R.string.rain_soft_thunder), settings.softThunder) { value ->
+                            update { it.copy(softThunder = value) }
+                        }
+                        Text(stringResource(R.string.rain_soft_thunder_summary), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     Text(stringResource(R.string.rain_interaction_note), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -316,7 +323,8 @@ fun RainDesignScreen() {
             item {
                 RainSection(stringResource(R.string.rain_advanced)) {
                     RainToggle(stringResource(R.string.rain_advanced_show), advanced) { advanced = it }
-                    if (advanced) {
+                    me.weishu.kernelsu.ui.component.motion.MotionVisibility(visible = advanced) {
+                      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(stringResource(R.string.rain_region_strength_note), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         RainSlider(stringResource(R.string.rain_card_edge_strength), settings.cardEdgeStrength, 0f..1f) { value -> update { it.copy(cardEdgeStrength = value) } }
@@ -344,6 +352,7 @@ fun RainDesignScreen() {
                         RainSlider(stringResource(R.string.rain_drop_opacity), settings.dropOpacity ?: 1f, 0.2f..1f) { value ->
                             update { it.copy(dropOpacity = value) }
                         }
+                      }
                     }
                     TextButton(onClick = { reset = true }) { Text(stringResource(R.string.rain_reset)) }
                 }

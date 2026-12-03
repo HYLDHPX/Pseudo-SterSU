@@ -1,6 +1,5 @@
 package me.weishu.kernelsu.ui.component.custom
 
-import android.animation.ValueAnimator
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.animation.core.LinearEasing
@@ -63,7 +62,8 @@ fun rememberComponentMotionProgress(
 ): Float {
     LocalComponentMotionProgressOverride.current?.let { return it.coerceIn(0f, 1f) }
     val normalized = rule.normalized()
-    val systemAnimationsEnabled = ValueAnimator.areAnimatorsEnabled()
+    val systemAnimationsEnabled = me.weishu.kernelsu.ui.component.rememberSystemAnimationsEnabled() &&
+        me.weishu.kernelsu.ui.component.motion.LocalMotionSettings.current.ambientEnabled
     if (!enabled || !normalized.enabled || !systemAnimationsEnabled) return INACTIVE_MOTION_PROGRESS
     val transition = rememberInfiniteTransition(label = label)
     val progress by transition.animateFloat(

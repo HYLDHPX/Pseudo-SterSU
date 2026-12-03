@@ -1,6 +1,6 @@
 package me.weishu.kernelsu.ui.screen.settings
 
-import androidx.compose.animation.AnimatedVisibility
+import me.weishu.kernelsu.ui.component.motion.MotionVisibility as AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -897,7 +897,8 @@ private fun SettingsSectionTitle(
     val expandedState = expanded == true
     val rotation by animateFloatAsState(
         targetValue = if (expandedState) 180f else 0f,
-        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = me.weishu.kernelsu.ui.component.motion.LocalMotionSettings.current.duration(if (expandedState) 220 else 150),
+            easing = me.weishu.kernelsu.ui.component.motion.UiMotion.Easing),
         label = "settingsSectionArrowRotation",
     )
     val shape = RoundedCornerShape(18.dp)
@@ -1016,9 +1017,9 @@ private fun CollapsibleMiuixSection(
     )
     AnimatedVisibility(
         visible = expanded,
-        enter = expandVertically(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
+        enter = expandVertically(animationSpec = tween(220, easing = me.weishu.kernelsu.ui.component.motion.UiMotion.Easing)) +
                 fadeIn(animationSpec = tween(180, easing = FastOutSlowInEasing)),
-        exit = shrinkVertically(animationSpec = tween(160, easing = FastOutSlowInEasing)) +
+        exit = shrinkVertically(animationSpec = tween(150, easing = me.weishu.kernelsu.ui.component.motion.UiMotion.Easing)) +
                 fadeOut(animationSpec = tween(140, easing = FastOutSlowInEasing)),
     ) {
         Card(

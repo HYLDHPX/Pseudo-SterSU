@@ -4,7 +4,7 @@ import android.annotation.SuppressLint
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
+import me.weishu.kernelsu.ui.component.motion.MotionVisibility as AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -47,10 +47,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -102,6 +100,7 @@ import me.weishu.kernelsu.data.model.Module
 import me.weishu.kernelsu.data.model.ModuleUpdateInfo
 import me.weishu.kernelsu.data.repository.isSoftRebootPreferred
 import me.weishu.kernelsu.ui.component.ListPopupDefaults
+import me.weishu.kernelsu.ui.component.AdaptiveCardList
 import me.weishu.kernelsu.ui.component.LocalSwitchStyle
 import me.weishu.kernelsu.ui.component.ObserveAsEvents
 import me.weishu.kernelsu.ui.component.ScrollToTopOnChange
@@ -180,6 +179,7 @@ fun ModulePagerMiuix(
     val searchStatus = uiState.searchStatus
 
     val context = LocalContext.current
+    val openZipPicker = rememberModuleZipPicker(actions.onOpenFlash)
     val snackbarHostState = remember { SnackbarHostState() }
     val enableBlur = LocalEnableBlur.current
 
@@ -264,7 +264,7 @@ fun ModulePagerMiuix(
         showShortcutDialog.value = true
     }
 
-    val listState = rememberLazyListState()
+    val listState = rememberLazyGridState()
     var scrollBeforeSearch by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     LaunchedEffect(searchStatus.searchText) {
         if (searchStatus.searchText.isNotBlank()) {
@@ -281,7 +281,7 @@ fun ModulePagerMiuix(
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 val isScrolledToEnd =
                     (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index == listState.layoutInfo.totalItemsCount - 1
-                            && (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.size
+                            && (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.size?.height
                         ?: 0) < listState.layoutInfo.viewportEndOffset)
                 val delta = available.y
                 if (!isScrolledToEnd) {
@@ -386,9 +386,8 @@ fun ModulePagerMiuix(
             }
         },
         floatingActionButton = {
-            if (uiState.installButtonVisible && LocalInterfaceStyle.current != InterfaceStyle.SidebarWidget.value) {
+            if (uiState.installButtonVisible && (!uiState.hasLoaded || modules.isNotEmpty()) && LocalInterfaceStyle.current != InterfaceStyle.SidebarWidget.value) {
                 val moduleInstall = stringResource(id = R.string.module_install)
-                val openZipPicker = rememberModuleZipPicker(actions.onOpenFlash)
                 FloatingActionButton(
                     modifier = Modifier
                         .offset {
@@ -509,13 +508,14 @@ fun ModulePagerMiuix(
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
-                            if (uiState.loadError != null) {
+                            if (!uiState.hasLoaded && uiState.loadError == null) {
+                                me.weishu.kernelsu.ui.component.motion.LoadingSkeleton()
+                            } else if (uiState.loadError != null) {
                                 MiuixModuleLoadError(onRetry = actions.onRefresh)
                             } else {
-                                Text(
-                                    stringResource(R.string.module_empty),
-                                    textAlign = TextAlign.Center,
-                                    color = Color.Gray,
+                                MiuixModuleEmpty(
+                                    canInstall = uiState.installButtonVisible,
+                                    onInstall = openZipPicker,
                                 )
                             }
                         }
@@ -714,22 +714,23 @@ private fun ModuleList(
     actions: ModuleActions,
     onModuleAddShortcut: (Module, ShortcutType) -> Unit,
     contentPadding: PaddingValues,
-    listState: LazyListState = rememberLazyListState(),
+    listState: LazyGridState = rememberLazyGridState(),
 ) {
     val loadingDialog = rememberLoadingDialog()
     val scope = rememberCoroutineScope()
     val wallpaperPaused = listState.isScrollInProgress
-    LazyColumn(
+    AdaptiveCardList(
+        items = modules,
+        key = { it.id },
         state = listState,
         modifier = modifier.fillMaxHeight(),
-        contentPadding = contentPadding,
-        overscrollEffect = null,
-    ) {
-        items(
-            items = modules,
-            key = { it.id },
-            contentType = { "module" }
-        ) { module ->
+        contentPadding = PaddingValues(
+            start = contentPadding.calculateStartPadding(LocalLayoutDirection.current) + 12.dp,
+            end = contentPadding.calculateEndPadding(LocalLayoutDirection.current) + 12.dp,
+            top = contentPadding.calculateTopPadding(),
+            bottom = contentPadding.calculateBottomPadding() + 88.dp,
+        ),
+    ) { module ->
             val currentModuleState = rememberUpdatedState(module)
             val moduleUpdateInfo = updateInfoMap[module.id] ?: ModuleUpdateInfo.Empty
             val content: @Composable () -> Unit = {
@@ -775,6 +776,28 @@ private fun ModuleList(
             }
 
             content()
+    }
+}
+
+@Composable
+private fun MiuixModuleEmpty(canInstall: Boolean, onInstall: () -> Unit) {
+    Column(
+        modifier = Modifier.widthIn(max = 420.dp).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Box(
+            Modifier.size(72.dp).background(colorScheme.surfaceContainerHigh, RoundedCornerShape(20.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.Build, null, Modifier.size(32.dp), tint = colorScheme.primary)
+        }
+        Text(stringResource(R.string.module_empty), fontSize = 20.sp,
+            fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.module_empty_summary), fontSize = 14.sp,
+            color = colorScheme.onSurfaceVariantSummary, textAlign = TextAlign.Center)
+        if (canInstall) {
+            TextButton(text = stringResource(R.string.module_install), onClick = onInstall)
         }
     }
 }
@@ -822,8 +845,7 @@ fun ModuleItem(
     Card(
         cornerRadius = pixelAwareMiuixCardCornerRadius(18.dp),
         modifier = Modifier
-            .padding(horizontal = 12.dp)
-            .padding(bottom = 12.dp)
+            .fillMaxWidth()
             .then(
                 if (!hasWallpaper) {
                     Modifier.globalLiquidGlassSurface(

@@ -276,6 +276,10 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")
+    testImplementation("org.robolectric:robolectric:4.13") {
+        // Layout/matrix tests use legacy graphics, not the native rendering engine.
+        exclude(group = "org.robolectric", module = "nativeruntime-dist-compat")
+    }
     implementation(libs.commons.compress)
     implementation(libs.xz)
     implementation(libs.protobuf.kotlin.lite)

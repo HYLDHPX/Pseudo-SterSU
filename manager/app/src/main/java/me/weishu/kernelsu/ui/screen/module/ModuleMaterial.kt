@@ -10,7 +10,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
+import me.weishu.kernelsu.ui.component.motion.MotionVisibility as AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -417,6 +417,10 @@ fun ModulePagerMaterial(
                         textAlign = TextAlign.Center,
                     )
                 }
+                return@PullToRefreshBox
+            }
+            if (!uiState.hasLoaded && uiState.moduleList.isEmpty() && uiState.loadError == null) {
+                me.weishu.kernelsu.ui.component.motion.LoadingSkeleton()
                 return@PullToRefreshBox
             }
             val latestModuleList = rememberUpdatedState(uiState.moduleList)

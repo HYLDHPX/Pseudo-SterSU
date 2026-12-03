@@ -156,6 +156,14 @@ class SettingsCatalogTest {
     }
 
     @Test
+    fun homeCardCornerEntryIsOnlyVisibleForTheSupportedSidebarHome() {
+        for (style in InterfaceStyle.entries) {
+            val entries = SettingsCatalog.entriesFor(SettingsCategory.HomeAndManager, SettingsUiState(uiMode = style.value))
+            assertEquals(style.name, style == InterfaceStyle.SidebarWidget, entries.any { it.key == "home_card_corners" })
+        }
+    }
+
+    @Test
     fun mountAndHideDoesNotOfferBundledKpatchNext() {
         val entries = SettingsCatalog.entriesFor(SettingsCategory.MountAndHide, SettingsUiState())
         assertEquals(false, entries.any { it.key == "kpatch_next" || it.key == "kpatch_webui" })

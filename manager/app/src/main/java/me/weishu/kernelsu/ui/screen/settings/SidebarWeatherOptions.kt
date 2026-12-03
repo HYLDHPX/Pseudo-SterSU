@@ -20,6 +20,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.AlertDialog
 import me.weishu.kernelsu.ui.component.passthrough.MaterialText as Text
 import androidx.compose.material3.TextButton
@@ -58,6 +59,10 @@ import me.weishu.kernelsu.ui.util.openMeteoUrl
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SidebarWeatherOptions(config: SidebarWidgetConfig, onUpdate: (SidebarWidgetConfig) -> Unit) {
+    // Neutral grey outlines disappear over similarly colored wallpaper.
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 1f),
+    )
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val currentConfig by rememberUpdatedState(config)
@@ -106,12 +111,14 @@ internal fun SidebarWeatherOptions(config: SidebarWidgetConfig, onUpdate: (Sideb
             OutlinedTextField(
                 value = config.weatherTemperature,
                 onValueChange = { onUpdate(config.copy(weatherTemperature = it)) },
+                colors = fieldColors,
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
                 label = { Text(stringResource(R.string.sidebar_widget_weather_temperature)) },
             )
             OutlinedTextField(
                 value = config.weatherLabel,
                 onValueChange = { onUpdate(config.copy(weatherLabel = it)) },
+                colors = fieldColors,
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
                 label = { Text(stringResource(R.string.sidebar_widget_weather_label)) },
             )
@@ -164,6 +171,7 @@ internal fun SidebarWeatherOptions(config: SidebarWidgetConfig, onUpdate: (Sideb
             OutlinedTextField(
                 value = draft.latitude,
                 onValueChange = { edit(draft.copy(latitude = it.take(32))) },
+                colors = fieldColors,
                 modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, autoCorrectEnabled = false),
                 label = { Text(stringResource(R.string.sidebar_weather_latitude)) },
@@ -172,6 +180,7 @@ internal fun SidebarWeatherOptions(config: SidebarWidgetConfig, onUpdate: (Sideb
             OutlinedTextField(
                 value = draft.longitude,
                 onValueChange = { edit(draft.copy(longitude = it.take(32))) },
+                colors = fieldColors,
                 modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, autoCorrectEnabled = false),
                 label = { Text(stringResource(R.string.sidebar_weather_longitude)) },
@@ -180,6 +189,7 @@ internal fun SidebarWeatherOptions(config: SidebarWidgetConfig, onUpdate: (Sideb
             OutlinedTextField(
                 value = draft.locationLabel,
                 onValueChange = { edit(draft.copy(locationLabel = it.take(48))) },
+                colors = fieldColors,
                 modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
                 label = { Text(stringResource(R.string.sidebar_weather_location_label)) },
                 supportingText = { Text(stringResource(R.string.sidebar_weather_open_meteo_location_help)) },
@@ -246,6 +256,7 @@ internal fun SidebarWeatherOptions(config: SidebarWidgetConfig, onUpdate: (Sideb
             OutlinedTextField(
                 value = draft.url,
                 onValueChange = { edit(draft.copy(url = it.take(4096))) },
+                colors = fieldColors,
                 modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
                 label = { Text(stringResource(R.string.sidebar_weather_api_url)) },
@@ -255,6 +266,7 @@ internal fun SidebarWeatherOptions(config: SidebarWidgetConfig, onUpdate: (Sideb
             OutlinedTextField(
                 value = draft.locationLabel,
                 onValueChange = { edit(draft.copy(locationLabel = it.take(48))) },
+                colors = fieldColors,
                 modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
                 label = { Text(stringResource(R.string.sidebar_weather_location_label)) },
                 supportingText = { Text(stringResource(R.string.sidebar_weather_location_help)) },
@@ -266,6 +278,7 @@ internal fun SidebarWeatherOptions(config: SidebarWidgetConfig, onUpdate: (Sideb
                 OutlinedTextField(
                     value = draft.headerName,
                     onValueChange = { edit(draft.copy(headerName = it.take(64))) },
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
                     label = { Text(stringResource(R.string.sidebar_weather_header_name)) },
@@ -275,6 +288,7 @@ internal fun SidebarWeatherOptions(config: SidebarWidgetConfig, onUpdate: (Sideb
                 OutlinedTextField(
                     value = draft.headerValue,
                     onValueChange = { edit(draft.copy(headerValue = it.take(4096))) },
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                     visualTransformation = if (revealSecret) VisualTransformation.None else PasswordVisualTransformation(),
@@ -300,6 +314,7 @@ internal fun SidebarWeatherOptions(config: SidebarWidgetConfig, onUpdate: (Sideb
             OutlinedTextField(
                 value = draft.temperaturePath,
                 onValueChange = { edit(draft.copy(temperaturePath = it.take(256))) },
+                colors = fieldColors,
                 modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
                 label = { Text(stringResource(R.string.sidebar_weather_temperature_path)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
@@ -308,6 +323,7 @@ internal fun SidebarWeatherOptions(config: SidebarWidgetConfig, onUpdate: (Sideb
             OutlinedTextField(
                 value = draft.descriptionPath,
                 onValueChange = { edit(draft.copy(descriptionPath = it.take(256))) },
+                colors = fieldColors,
                 modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
                 label = { Text(stringResource(R.string.sidebar_weather_description_path)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
@@ -315,6 +331,7 @@ internal fun SidebarWeatherOptions(config: SidebarWidgetConfig, onUpdate: (Sideb
             OutlinedTextField(
                 value = draft.locationPath,
                 onValueChange = { edit(draft.copy(locationPath = it.take(256))) },
+                colors = fieldColors,
                 modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
                 label = { Text(stringResource(R.string.sidebar_weather_location_path)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),

@@ -177,11 +177,11 @@ fun MiuixKernelSUTheme(
                 }
             }
             MiuixTheme(
-                colors = effectiveMiuixColors,
+                colors = effectiveMiuixColors.animateAsState(),
                 textStyles = miuixTextStyles,
             ) {
                 MaterialExpressiveTheme(
-                    colorScheme = effectiveMaterialColorScheme,
+                    colorScheme = effectiveMaterialColorScheme.animateAsState(),
                     typography = materialTypography,
                     motionScheme = MotionScheme.expressive(),
                 ) {

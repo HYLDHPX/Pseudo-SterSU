@@ -125,7 +125,7 @@ fun CloudThemeDetailScreen(themeId: String) {
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: Throwable) {
-            theme = null
+            // A failed refresh must not remove already readable content.
             loadError = error.safeCloudThemeMessage()
         } finally {
             loading = false
@@ -161,7 +161,7 @@ fun CloudThemeDetailScreen(themeId: String) {
 
     val content: @Composable (PaddingValues) -> Unit = { paddingValues ->
         when {
-            loading -> CloudThemeDetailLoading(Modifier.padding(paddingValues))
+            loading && currentTheme == null -> CloudThemeDetailLoading(Modifier.padding(paddingValues))
             currentTheme == null -> CloudThemeDetailMissing(
                 modifier = Modifier.padding(paddingValues),
                 message = loadError ?: snapshot?.errorMessage,
@@ -169,6 +169,8 @@ fun CloudThemeDetailScreen(themeId: String) {
             )
             else -> CloudThemeDetailContent(
                 theme = currentTheme,
+                refreshError = loadError,
+                refreshing = loading,
                 categoryName = snapshot?.catalog?.categoryName(currentTheme.categoryId).orEmpty(),
                 record = record,
                 isActive = isActive,
@@ -275,6 +277,8 @@ fun CloudThemeDetailScreen(themeId: String) {
 @Composable
 private fun CloudThemeDetailContent(
     theme: CloudTheme,
+    refreshError: String?,
+    refreshing: Boolean,
     categoryName: String,
     record: CloudThemeLocalRecord?,
     isActive: Boolean,
@@ -292,6 +296,10 @@ private fun CloudThemeDetailContent(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        if (refreshing) item(key = "refreshing") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        if (refreshError != null) item(key = "refresh-error") {
+            Text(refreshError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        }
         item {
             CloudThemeRemoteImage(
                 url = theme.coverUrl,
@@ -794,9 +802,10 @@ private fun CloudThemeDetailPanel(content: @Composable () -> Unit) {
 
 @Composable
 private fun CloudThemeDetailLoading(modifier: Modifier) {
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        LinearProgressIndicator(modifier = Modifier.fillMaxWidth(0.55f))
-    }
+    me.weishu.kernelsu.ui.component.motion.LoadingSkeleton(
+        modifier = modifier.padding(16.dp),
+        layout = me.weishu.kernelsu.ui.component.motion.SkeletonLayout.Detail,
+    )
 }
 
 @Composable

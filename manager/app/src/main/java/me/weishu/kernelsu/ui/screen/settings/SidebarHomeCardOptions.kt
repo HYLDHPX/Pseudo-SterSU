@@ -94,6 +94,7 @@ internal fun SidebarHomeCardOptions(config: SidebarWidgetConfig, onUpdate: (Side
     var pendingImageDark by rememberSaveable { mutableStateOf(false) }
     var importing by remember { mutableStateOf(false) }
     var imageError by remember { mutableStateOf(false) }
+    var cornersOpen by rememberSaveable { mutableStateOf(false) }
 
     fun updateCards(cards: SidebarHomeCards) {
         latestUpdate(latestConfig.copy(homeCards = cards))
@@ -179,6 +180,10 @@ internal fun SidebarHomeCardOptions(config: SidebarWidgetConfig, onUpdate: (Side
                 }
             }
         }
+        OutlinedButton(onClick = { cornersOpen = true }, enabled = !importing,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.home_card_corners_title))
+        }
         Text(stringResource(R.string.sidebar_home_cards_image), style = MaterialTheme.typography.titleSmall)
         if (importing) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -258,6 +263,10 @@ internal fun SidebarHomeCardOptions(config: SidebarWidgetConfig, onUpdate: (Side
             }
         }
     }
+    if (cornersOpen) HomeCardCornersDialog(
+        onDismissRequest = { cornersOpen = false }, initialCard = selected, initialDark = editingDark,
+        initialLayout = layout,
+    )
     SettingsWallpaperCropDialog(show = cropOpen && style.imageUri != null, uriString = style.imageUri, crop = style.crop,
         onCropChange = { updateStyle(style.copy(crop = it)) }, onDismissRequest = { cropOpen = false },
         editorAspectRatio = 1.8f, defaultCrop = FULL_CUSTOM_WALLPAPER_CROP, allowTransforms = false)
@@ -323,7 +332,7 @@ private fun SidebarCardColorDialog(role: CardColorRole, style: SidebarHomeCardSt
     SidebarHomeLayout.Material -> R.string.sidebar_home_layout_material
     SidebarHomeLayout.StatusCards -> R.string.sidebar_home_layout_cards
 }
-@StringRes private fun SidebarHomeCardId.cardLabel(): Int = when (this) {
+@StringRes internal fun SidebarHomeCardId.cardLabel(): Int = when (this) {
     SidebarHomeCardId.MaterialStatus -> R.string.sidebar_home_card_material_status
     SidebarHomeCardId.Superuser -> R.string.sidebar_home_card_superuser
     SidebarHomeCardId.Module -> R.string.sidebar_home_card_module

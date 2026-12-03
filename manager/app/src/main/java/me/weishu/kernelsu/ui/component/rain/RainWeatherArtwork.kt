@@ -45,13 +45,13 @@ internal fun rainStreakPaint(
             listOf(Color.Transparent, palette.highlight.copy(alpha = streak.alpha * 0.68f)), -length, 0f) else null)
 }
 
-internal fun DrawScope.drawRainStreak(paint: RainStreakPaint, tip: Offset, wind: Float) = withTransform({ translate(tip.x, tip.y) }) {
+internal fun DrawScope.drawRainStreak(paint: RainStreakPaint, tip: Offset, wind: Float, opacity: Float = 1f) = withTransform({ translate(tip.x, tip.y) }) {
     val start = Offset(-paint.length * wind, -paint.length)
     // The dark refracted edge remains visible on daylight glass; the silver core catches night light.
-    drawLine(paint.ink, start, Offset.Zero, paint.width, StrokeCap.Round)
+    drawLine(paint.ink, start, Offset.Zero, paint.width, StrokeCap.Round, alpha = opacity)
     paint.highlight?.let { brush ->
         val offset = Offset(0.5.dp.toPx(), 0f)
-        drawLine(brush, start + offset, offset, paint.width * 0.48f, StrokeCap.Round)
+        drawLine(brush, start + offset, offset, paint.width * 0.48f, StrokeCap.Round, alpha = opacity)
     }
 }
 

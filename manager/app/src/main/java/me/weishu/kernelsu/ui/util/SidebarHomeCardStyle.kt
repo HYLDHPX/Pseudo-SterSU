@@ -36,6 +36,26 @@ enum class SidebarCardGradient(val value: String) {
     }
 }
 
+data class HomeCardCorners(
+    val topLeft: Int = 24,
+    val topRight: Int = 24,
+    val bottomRight: Int = 24,
+    val bottomLeft: Int = 24,
+) {
+    fun normalized(): HomeCardCorners = copy(
+        topLeft = topLeft.coerceIn(0, MAX_HOME_CARD_CORNER_DP),
+        topRight = topRight.coerceIn(0, MAX_HOME_CARD_CORNER_DP),
+        bottomRight = bottomRight.coerceIn(0, MAX_HOME_CARD_CORNER_DP),
+        bottomLeft = bottomLeft.coerceIn(0, MAX_HOME_CARD_CORNER_DP),
+    )
+
+    fun withAll(radius: Int): HomeCardCorners = HomeCardCorners(radius, radius, radius, radius).normalized()
+
+    val uniform: Boolean get() = topLeft == topRight && topLeft == bottomRight && topLeft == bottomLeft
+}
+
+internal const val MAX_HOME_CARD_CORNER_DP = 64
+
 /** Each card/day-night pair is independent from the rail and other interface styles. */
 data class SidebarHomeCardStyle(
     val material: SidebarCardMaterial = SidebarCardMaterial.Default,
@@ -49,6 +69,7 @@ data class SidebarHomeCardStyle(
     val imageUri: String? = null,
     val crop: CustomWallpaperCrop = DEFAULT_CUSTOM_WALLPAPER_CROP,
     val inheritImage: Boolean = true,
+    val corners: HomeCardCorners? = null,
 ) {
     fun normalized(dark: Boolean): SidebarHomeCardStyle {
         val fallback = defaultSidebarHomeCardStyle(dark)
@@ -61,6 +82,7 @@ data class SidebarHomeCardStyle(
                 it.length <= 4096 && (it.startsWith("content://") || it.startsWith("file://"))
             },
             crop = sanitizeCustomWallpaperCrop(crop),
+            corners = corners?.normalized(),
         )
     }
 }
@@ -78,12 +100,13 @@ data class SidebarHomeCards(val overrides: Map<String, SidebarHomeCardStyle> = e
 
     internal fun reset(id: SidebarHomeCardId, dark: Boolean): SidebarHomeCards = copy(overrides = overrides - key(id, dark))
 
-    /** Applying a finish must never replace another card's picture or crop. */
+    /** Applying a finish must never replace another card's picture, crop or corners. */
     internal fun applyFinish(layout: SidebarHomeLayout, dark: Boolean, finish: SidebarHomeCardStyle): SidebarHomeCards {
         var result = this
         sidebarHomeCardIds(layout).forEach { id ->
             val previous = style(id, dark)
-            result = result.withStyle(id, dark, finish.copy(imageUri = previous.imageUri, crop = previous.crop, inheritImage = previous.inheritImage))
+            result = result.withStyle(id, dark, finish.copy(imageUri = previous.imageUri, crop = previous.crop,
+                inheritImage = previous.inheritImage, corners = previous.corners))
         }
         return result
     }
@@ -113,6 +136,12 @@ internal fun encodeSidebarHomeCards(cards: SidebarHomeCards): String {
             put("image", value.imageUri); put("inheritImage", value.inheritImage)
             put("left", value.crop.left); put("top", value.crop.top)
             put("right", value.crop.right); put("bottom", value.crop.bottom)
+            value.corners?.let { corners ->
+                put("corners", JSONObject().apply {
+                    put("topLeft", corners.topLeft); put("topRight", corners.topRight)
+                    put("bottomRight", corners.bottomRight); put("bottomLeft", corners.bottomLeft)
+                })
+            }
         })
     }
     return root.toString()
@@ -136,6 +165,15 @@ internal fun decodeSidebarHomeCards(raw: String?): SidebarHomeCards {
                         highlight = json.optLong("highlight", fallback.highlight), tint = json.optDouble("tint", fallback.tint.toDouble()).toFloat(),
                         imageUri = json.optString("image").takeIf { it.isNotBlank() },
                         inheritImage = json.optBoolean("inheritImage", true),
+                        corners = json.optJSONObject("corners")?.let { corners ->
+                            val defaults = HomeCardCorners()
+                            HomeCardCorners(
+                                topLeft = corners.optInt("topLeft", defaults.topLeft),
+                                topRight = corners.optInt("topRight", defaults.topRight),
+                                bottomRight = corners.optInt("bottomRight", defaults.bottomRight),
+                                bottomLeft = corners.optInt("bottomLeft", defaults.bottomLeft),
+                            ).normalized()
+                        },
                         crop = CustomWallpaperCrop(
                             json.optDouble("left", fallback.crop.left.toDouble()).toFloat(), json.optDouble("top", fallback.crop.top.toDouble()).toFloat(),
                             json.optDouble("right", fallback.crop.right.toDouble()).toFloat(), json.optDouble("bottom", fallback.crop.bottom.toDouble()).toFloat(),

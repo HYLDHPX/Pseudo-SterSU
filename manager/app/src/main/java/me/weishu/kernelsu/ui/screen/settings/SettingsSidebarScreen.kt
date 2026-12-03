@@ -17,6 +17,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import me.weishu.kernelsu.ui.component.passthrough.Image
+import me.weishu.kernelsu.ui.component.AdaptiveHomeLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +46,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.ViewSidebar
@@ -143,6 +145,7 @@ internal fun SettingsSidebarScreen(
     var systemDraft by rememberSaveable { mutableStateOf("") }
     var showColorMode by rememberSaveable { mutableStateOf(false) }
     var showPageMode by rememberSaveable { mutableStateOf(false) }
+    var showCardCorners by rememberSaveable { mutableStateOf(false) }
     var showLogs by rememberSaveable { mutableStateOf(false) }
     var showUninstall by rememberSaveable { mutableStateOf(false) }
     val loadingDialog = rememberLoadingDialog()
@@ -207,7 +210,7 @@ internal fun SettingsSidebarScreen(
         } else {
             ExpressiveScaffold(
                 modifier = Modifier.fillMaxSize(),
-                contentMaxWidth = SidebarUiTokens.DetailMaxWidth,
+                contentMaxWidth = SidebarUiTokens.ContentMaxWidth,
                 containerColor = pageColor,
                 contentWindowInsets = WindowInsets.systemBars.add(WindowInsets.displayCutout)
                     .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
@@ -239,106 +242,130 @@ internal fun SettingsSidebarScreen(
                     verticalArrangement = Arrangement.spacedBy(SidebarUiTokens.SectionSpacing),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    item(key = "sidebar_settings_intro") {
-                        SettingsHomeCard {
-                            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Text(
-                                        text = managerDisplayName(
-                                            customName = uiState.customManagerName,
-                                            defaultName = stringResource(R.string.app_name),
-                                            syncEnabled = uiState.syncManagerNameToSettingsHeader,
-                                        ),
-                                        style = MaterialTheme.typography.headlineMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.weight(1f),
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Icon(if (sidebarStyle) Icons.AutoMirrored.Rounded.ViewSidebar else Icons.Rounded.Palette,
-                                        null, Modifier.size(30.dp))
-                                }
-                                Text(stringResource(R.string.settings_sidebar_intro), style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold)
-                                Text(stringResource(R.string.settings_home_style_version, styleName, BuildConfig.VERSION_NAME),
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (sidebarStyle) {
-                                    TextButton(onClick = openSidebar, contentPadding = PaddingValues(horizontal = 0.dp)) {
-                                        Text(stringResource(R.string.sidebar_widget_settings_title))
-                                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.padding(start = 8.dp).size(18.dp))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    item(key = "sidebar_settings_device") {
-                        SettingsDeviceCard(state = device)
-                    }
-                    item(key = "sidebar_settings_navigation") {
-                        SettingsHomeCard {
-                            SidebarSettingsEntry(
-                                stringResource(R.string.settings_sidebar_appearance),
-                                stringResource(if (sidebarStyle) R.string.settings_sidebar_appearance_summary else R.string.settings_home_appearance_summary),
-                                Icons.Rounded.Palette,
-                            ) { onOpenCategory(SettingsCategory.Appearance) }
-                            SidebarSettingsEntry(
-                                stringResource(R.string.settings_sidebar_more),
-                                stringResource(R.string.settings_sidebar_more_summary),
-                                Icons.Rounded.Tune,
-                            ) { showAllSettings = true }
-                        }
-                    }
-                    item(key = "sidebar_settings_shortcuts") {
-                        val repository = stringResource(R.string.home_learn_kernelsu_url).trimEnd('/')
-                        SettingsHomeCard {
-                            BoxWithConstraints(Modifier.fillMaxWidth().padding(8.dp)) {
-                                val columns = settingsShortcutColumns(maxWidth.value, LocalDensity.current.fontScale)
-                                val shortcuts = listOf(
-                                    SettingsShortcut(R.string.settings_shortcut_color_mode, Icons.Rounded.DarkMode, { showColorMode = true }),
-                                    SettingsShortcut(R.string.settings_device_text_edit, Icons.Rounded.Edit, {
-                                        modelDraft = device.customModel.orEmpty()
-                                        processorDraft = device.customProcessor.orEmpty()
-                                        systemDraft = device.customSystem.orEmpty()
-                                        showDeviceTextEditor = true
-                                    }, enabled = !device.loading),
-                                    SettingsShortcut(R.string.settings_page_mode_select, Icons.Rounded.Dashboard, { showPageMode = true }),
-                                    SettingsShortcut(R.string.settings_shortcut_share, Icons.Rounded.Share, {
-                                        launchExternal(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(Intent.EXTRA_TEXT, "SterSU ${BuildConfig.VERSION_NAME}\n$repository")
-                                        }, context.getString(R.string.settings_shortcut_share)))
-                                    }),
-                                    SettingsShortcut(R.string.settings_shortcut_releases, Icons.Rounded.SystemUpdate, {
-                                        launchExternal(Intent(Intent.ACTION_VIEW, "$repository/releases".toUri()))
-                                    }),
-                                    SettingsShortcut(R.string.settings_uninstall, Icons.Rounded.DeleteOutline, {
-                                        if (uiState.runtimeModeResolved && uiState.isLkmMode) showUninstall = true
-                                        else Toast.makeText(context, R.string.settings_shortcut_uninstall_unavailable, Toast.LENGTH_LONG).show()
-                                    }),
-                                    SettingsShortcut(R.string.settings_shortcut_logs, Icons.Rounded.BugReport, { showLogs = true }),
-                                    SettingsShortcut(R.string.about, Icons.Rounded.Info, openAbout),
-                                )
-                                Column {
-                                    shortcuts.chunked(columns).forEach { row ->
-                                        Row(Modifier.fillMaxWidth()) {
-                                            row.forEach { shortcut ->
-                                                Column(
-                                                    Modifier.weight(1f).clickable(enabled = shortcut.enabled, role = Role.Button, onClick = shortcut.onClick)
-                                                        .heightIn(min = 88.dp).padding(horizontal = 3.dp, vertical = 14.dp),
-                                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                                    verticalArrangement = Arrangement.spacedBy(7.dp),
-                                                ) {
-                                                    Icon(shortcut.icon, null, Modifier.size(27.dp))
-                                                    Text(stringResource(shortcut.label), style = MaterialTheme.typography.labelMedium,
-                                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                                                }
+                    item(key = "sidebar_settings_adaptive") {
+                        AdaptiveHomeLayout(
+                            spacing = SidebarUiTokens.SectionSpacing,
+                            primaryFraction = 0.44f,
+                            primary = {
+                                SettingsHomeCard {
+                                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Text(
+                                                text = managerDisplayName(
+                                                    customName = uiState.customManagerName,
+                                                    defaultName = stringResource(R.string.app_name),
+                                                    syncEnabled = uiState.syncManagerNameToSettingsHeader,
+                                                ),
+                                                style = MaterialTheme.typography.headlineMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.weight(1f),
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Icon(if (sidebarStyle) Icons.AutoMirrored.Rounded.ViewSidebar else Icons.Rounded.Palette,
+                                                null, Modifier.size(30.dp))
+                                        }
+                                        Text(stringResource(R.string.settings_sidebar_intro), style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold)
+                                        Text(stringResource(R.string.settings_home_style_version, styleName, BuildConfig.VERSION_NAME),
+                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        if (sidebarStyle) {
+                                            TextButton(onClick = openSidebar, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                                                Text(stringResource(R.string.sidebar_widget_settings_title))
+                                                Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.padding(start = 8.dp).size(18.dp))
                                             }
-                                            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                                         }
                                     }
                                 }
-                            }
-                        }
+                                SettingsDeviceCard(state = device)
+                            },
+                            detail = {
+                                SettingsHomeCard {
+                                    SidebarSettingsEntry(
+                                        stringResource(R.string.settings_sidebar_appearance),
+                                        stringResource(if (sidebarStyle) R.string.settings_sidebar_appearance_summary else R.string.settings_home_appearance_summary),
+                                        Icons.Rounded.Palette,
+                                    ) { onOpenCategory(SettingsCategory.Appearance) }
+                                    SidebarSettingsEntry(
+                                        stringResource(R.string.settings_sidebar_more),
+                                        stringResource(R.string.settings_sidebar_more_summary),
+                                        Icons.Rounded.Tune,
+                                    ) { showAllSettings = true }
+                                    if (sidebarStyle) {
+                                        SidebarSettingsEntry(
+                                            stringResource(R.string.home_card_corners_title),
+                                            stringResource(R.string.home_card_corners_summary),
+                                            Icons.Rounded.Tune,
+                                        ) { showCardCorners = true }
+                                    }
+                                }
+                                val repository = stringResource(R.string.home_learn_kernelsu_url).trimEnd('/')
+                                SettingsHomeCard {
+                                    Text(
+                                        stringResource(R.string.settings_quick_actions),
+                                        modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    BoxWithConstraints(Modifier.fillMaxWidth().padding(8.dp)) {
+                                        val columns = settingsShortcutColumns(maxWidth.value, LocalDensity.current.fontScale)
+                                        val shortcuts = listOf(
+                                            SettingsShortcut(R.string.settings_shortcut_color_mode, Icons.Rounded.DarkMode, { showColorMode = true }),
+                                            SettingsShortcut(R.string.settings_device_text_edit, Icons.Rounded.Edit, {
+                                                modelDraft = device.customModel.orEmpty()
+                                                processorDraft = device.customProcessor.orEmpty()
+                                                systemDraft = device.customSystem.orEmpty()
+                                                showDeviceTextEditor = true
+                                            }, enabled = !device.loading),
+                                            SettingsShortcut(R.string.settings_page_mode_select, Icons.Rounded.Dashboard, { showPageMode = true }),
+                                            SettingsShortcut(R.string.settings_shortcut_share, Icons.Rounded.Share, {
+                                                launchExternal(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                                                    type = "text/plain"
+                                                    putExtra(Intent.EXTRA_TEXT, "SterSU ${BuildConfig.VERSION_NAME}\n$repository")
+                                                }, context.getString(R.string.settings_shortcut_share)))
+                                            }),
+                                            SettingsShortcut(R.string.settings_shortcut_releases, Icons.Rounded.SystemUpdate, {
+                                                launchExternal(Intent(Intent.ACTION_VIEW, "$repository/releases".toUri()))
+                                            }),
+                                            SettingsShortcut(R.string.settings_uninstall, Icons.Rounded.DeleteOutline, {
+                                                if (uiState.runtimeModeResolved && uiState.isLkmMode) showUninstall = true
+                                                else Toast.makeText(context, R.string.settings_shortcut_uninstall_unavailable, Toast.LENGTH_LONG).show()
+                                            }),
+                                            SettingsShortcut(R.string.settings_shortcut_logs, Icons.Rounded.BugReport, { showLogs = true }),
+                                            SettingsShortcut(R.string.about, Icons.Rounded.Info, openAbout),
+                                        )
+                                        Column {
+                                            shortcuts.chunked(columns).forEach { row ->
+                                                Row(Modifier.fillMaxWidth()) {
+                                                    row.forEach { shortcut ->
+                                                        Column(
+                                                            Modifier.weight(1f).clickable(enabled = shortcut.enabled, role = Role.Button, onClick = shortcut.onClick)
+                                                                .heightIn(min = 100.dp).padding(horizontal = 4.dp, vertical = 14.dp),
+                                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                                            verticalArrangement = Arrangement.spacedBy(7.dp),
+                                                        ) {
+                                                            Box(
+                                                                Modifier.size(44.dp).background(
+                                                                    MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                                    RoundedCornerShape(12.dp),
+                                                                ),
+                                                                contentAlignment = Alignment.Center,
+                                                            ) {
+                                                                Icon(shortcut.icon, null, Modifier.size(23.dp))
+                                                            }
+                                                            Text(stringResource(shortcut.label), style = MaterialTheme.typography.labelMedium,
+                                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                                        }
+                                                    }
+                                                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                        )
                     }
                 }
             }
@@ -450,6 +477,9 @@ internal fun SettingsSidebarScreen(
             allowTransforms = false,
         )
     }
+    if (showCardCorners && sidebarStyle) {
+        HomeCardCornersDialog(onDismissRequest = { showCardCorners = false })
+    }
     if (showPageMode) {
         SettingsPageModeDialog(
             currentMode = SettingsPageMode.Categories,
@@ -510,10 +540,15 @@ private fun SidebarSettingsEntry(
 ) {
     Row(
         Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .heightIn(min = 80.dp).padding(SidebarUiTokens.PagePadding),
+            .heightIn(min = 88.dp).padding(20.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, Modifier.size(27.dp))
+        Box(
+            Modifier.size(44.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, null, Modifier.size(24.dp))
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -3,7 +3,7 @@ package me.weishu.kernelsu.ui.screen.modulerepo
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
-import androidx.compose.animation.AnimatedVisibility
+import me.weishu.kernelsu.ui.component.motion.MotionVisibility as AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -212,7 +212,7 @@ fun ModuleRepoScreenMaterial(
     ) { innerPadding ->
         val isLoading = state.modules.isEmpty()
         val hadDataOnEntry = remember { state.modules.isNotEmpty() }
-        val contentReady = hadDataOnEntry || rememberContentReady()
+        val contentReady = hadDataOnEntry || state.modules.isNotEmpty()
 
         if (!contentReady || isLoading) {
             Box(
@@ -233,7 +233,7 @@ fun ModuleRepoScreenMaterial(
                         }
                     }
                 } else {
-                    LoadingIndicator()
+                    me.weishu.kernelsu.ui.component.motion.LoadingSkeleton()
                 }
             }
         }

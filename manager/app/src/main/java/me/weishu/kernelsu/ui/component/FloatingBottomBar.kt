@@ -423,7 +423,10 @@ fun FloatingBottomBar(
                                 surfaceColor = liquidGlassSurfaceColor(),
                                 surfaceAlpha = 0.94f,
                                 minimumSurfaceAlpha = 0.94f,
-                                enableBlur = isBlurEnabled,
+                                enableBlur = me.weishu.kernelsu.ui.component.liquid.LocalFrostedFloatingBlurRequested.current &&
+                                    me.weishu.kernelsu.ui.component.liquid.LocalLiquidGlassBackdrop.current != null,
+                                role = me.weishu.kernelsu.ui.component.liquid.FrostedGlassRole.Chrome,
+                                surfaceAlphaOverride = passthrough.bottomBarOpacity.takeIf { passthrough.enabled },
                                 strokeAlpha = 0.14f,
                                 cardStyle = FrostedGlassCardStyle.Mist,
                             )

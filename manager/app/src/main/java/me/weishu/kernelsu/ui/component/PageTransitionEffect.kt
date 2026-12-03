@@ -67,9 +67,11 @@ enum class PageTransitionEffect(
 }
 
 val LocalPageTransitionEffect = staticCompositionLocalOf { PageTransitionEffect.Default }
+val LocalSystemAnimationOverride = staticCompositionLocalOf<Boolean?> { null }
 
 @Composable
 fun rememberSystemAnimationsEnabled(): Boolean {
+    LocalSystemAnimationOverride.current?.let { return it }
     val context = LocalContext.current
     var animationsEnabled by remember { mutableStateOf(ValueAnimator.areAnimatorsEnabled()) }
 

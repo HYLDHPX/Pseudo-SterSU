@@ -74,6 +74,25 @@ class MainPagerState(
     private var pendingRestoredDestination: MainDestination? = restoredDestination
     private var fullFeaturedUnavailableObservations = 0
     private var kpmExplicitlyDisabled = false
+    private var viewportWidthPx = 0
+
+    fun onViewportWidthChanged(widthPx: Int) {
+        if (widthPx <= 0 || widthPx == viewportWidthPx) return
+        val previousWidth = viewportWidthPx
+        viewportWidthPx = widthPx
+        if (previousWidth == 0) return
+
+        // A retained pager can still have a pixel offset from its old pane width
+        // after rotation or moving between a sidebar and bottom navigation.
+        // Keep the chosen destination, not that obsolete in-between position.
+        ++navigationGeneration
+        navJob?.cancel()
+        navJob = null
+        kpmReconfigurationJob?.cancel()
+        kpmReconfigurationJob = null
+        isNavigating = false
+        pagerState.requestScrollToPage(selectedPage, pageOffsetFraction = 0f)
+    }
 
     fun animateToPage(targetIndex: Int) {
         if (targetIndex !in 0 until pagerState.pageCount) return
@@ -112,7 +131,12 @@ class MainPagerState(
     }
 
     fun syncSettledPage(page: Int = pagerState.settledPage): MainDestination {
-        if (kpmReconfigurationJob?.isActive == true) {
+        // A queued effect may still carry the settled page from before a resize.
+        if (
+            pagerState.isScrollInProgress ||
+            page != pagerState.settledPage ||
+            kpmReconfigurationJob?.isActive == true
+        ) {
             return destinationForPage(selectedPage)
         }
         if (page in 0 until pagerState.pageCount) {

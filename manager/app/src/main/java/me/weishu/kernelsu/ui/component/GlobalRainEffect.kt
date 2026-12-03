@@ -1,12 +1,5 @@
 package me.weishu.kernelsu.ui.component
 
-import android.animation.ValueAnimator
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -35,22 +28,10 @@ internal fun GlobalSeasonalRainEffect(
     val spec = remember(season) { SeasonalRainSpec.forSeason(season) }
     val drops = remember(season) { createSeasonalRainDrops(spec, season.rainSeed()) }
     val impacts = remember(season) { createSeasonalRainImpacts(spec, season.rainSeed() xor IMPACT_SEED) }
-    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
-    val progress = if (animationsEnabled) {
-        val transition = rememberInfiniteTransition(label = "seasonalRain")
-        val animatedProgress by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = spec.cycleMillis, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "seasonalRainProgress",
-        )
-        animatedProgress
-    } else {
-        STATIC_RAIN_PROGRESS
-    }
+    val progress by me.weishu.kernelsu.ui.component.motion.rememberAmbientPhase(
+        cycleMillis = spec.cycleMillis,
+        initialValue = STATIC_RAIN_PROGRESS,
+    )
     val density = LocalDensity.current
     val rippleStroke = remember(density.density) {
         Stroke(width = with(density) { 0.72.dp.toPx() })

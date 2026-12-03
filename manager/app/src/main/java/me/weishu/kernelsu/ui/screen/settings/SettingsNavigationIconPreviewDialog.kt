@@ -70,11 +70,13 @@ fun SettingsNavigationIconPreviewDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                NavigationIconPreviewFrame(
-                    selectedSlot = slot,
-                    icons = icons,
-                    style = style,
-                )
+                me.weishu.kernelsu.ui.component.motion.MotionContent(style) { previewStyle ->
+                    NavigationIconPreviewFrame(
+                        selectedSlot = slot,
+                        icons = icons,
+                        style = previewStyle,
+                    )
+                }
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),

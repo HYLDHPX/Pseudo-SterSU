@@ -8,10 +8,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.CardDefaults as MaterialCardDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import android.os.Build
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -23,6 +25,7 @@ import me.weishu.kernelsu.ui.LocalUiMode
 import me.weishu.kernelsu.ui.UiMode
 import me.weishu.kernelsu.ui.theme.LocalBlurIntensity
 import me.weishu.kernelsu.ui.theme.isInDarkTheme
+import me.weishu.kernelsu.ui.component.motion.surfaceTouchLight
 import me.weishu.kernelsu.ui.util.InterfaceStylePalette
 import me.weishu.kernelsu.ui.util.LocalInterfaceStyleTheme
 import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
@@ -32,6 +35,8 @@ import top.yukonga.miuix.kmp.blur.drawBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 val LocalLiquidGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
+val LocalGlassChromePainted = staticCompositionLocalOf { false }
+val LocalFrostedFloatingBlurRequested = staticCompositionLocalOf { true }
 
 enum class FrostedGlassCardStyle {
     Mist,
@@ -193,12 +198,17 @@ fun Modifier.globalLiquidGlassSurface(
     cardStyle: FrostedGlassCardStyle = FrostedGlassCardStyle.Mist,
     minimumSurfaceAlpha: Float = 0f,
     enableBlur: Boolean = true,
+    role: FrostedGlassRole = FrostedGlassRole.Card,
+    touchLight: Boolean = true,
+    showcaseParallax: Boolean = false,
+    surfaceAlphaOverride: Float? = null,
 ): Modifier {
     if (!isLiquidGlassTheme()) return this
     val blurIntensity = LocalBlurIntensity.current
     val interfaceTheme = LocalInterfaceStyleTheme.current?.takeIf { it.engine == InterfaceStyle.LiquidGlass.value }
     val darkMode = isInDarkTheme() || interfaceTheme?.forceDark == true
     val glass = interfaceTheme?.glass
+    val passthrough = me.weishu.kernelsu.ui.theme.LocalUiPassthroughSettings.current
     val themePalette = interfaceTheme?.let { if (darkMode || it.forceDark) it.darkPalette else it.lightPalette }
     val resolvedSurfaceColor = if (surfaceColor == Color.Unspecified) {
         liquidGlassSurfaceColor()
@@ -206,23 +216,32 @@ fun Modifier.globalLiquidGlassSurface(
         surfaceColor
     }
     val effectiveBlurRadius = frostedBlurDp(
-        requestedDp = glass?.blurDp ?: blurRadius.value,
+        requestedDp = (glass?.blurDp ?: blurRadius.value) * role.blurScale,
         intensity = if (enableBlur) blurIntensity else 0f,
     ).dp
+    val motion = me.weishu.kernelsu.ui.component.motion.LocalMotionSettings.current
+    val animatedSurface by androidx.compose.animation.animateColorAsState(resolvedSurfaceColor,
+        androidx.compose.animation.core.tween(motion.duration(me.weishu.kernelsu.ui.component.motion.UiMotion.State)), label = "glassTint")
     return liquidGlassSurface(
         backdrop = LocalLiquidGlassBackdrop.current,
         shape = shape,
-        surfaceColor = resolvedSurfaceColor,
-        surfaceAlpha = maxOf(glass?.surfaceAlpha ?: surfaceAlpha, minimumSurfaceAlpha),
+        surfaceColor = animatedSurface,
+        surfaceAlpha = frostedMaterialAlpha(glass?.surfaceAlpha ?: surfaceAlpha,
+            maxOf(minimumSurfaceAlpha, role.minimumTint), surfaceAlphaOverride ?:
+                passthrough.surfaceOpacity.takeIf { passthrough.enabled }),
         blurRadius = effectiveBlurRadius,
-        enableRefraction = glass?.refraction ?: enableRefraction,
+        enableRefraction = Build.VERSION.SDK_INT >= 34 && (glass?.refraction ?: enableRefraction),
         refractionHeight = glass?.refractionHeightDp?.dp ?: refractionHeight,
-        refractionAmount = glass?.refractionAmountDp?.dp ?: refractionAmount,
-        chromaticAberration = glass?.chromaticAberration ?: chromaticAberration,
-        strokeAlpha = glass?.strokeAlpha ?: strokeAlpha,
+        refractionAmount = (glass?.refractionAmountDp?.dp ?: refractionAmount).coerceAtMost(3.dp),
+        chromaticAberration = 0f,
+        strokeAlpha = (glass?.strokeAlpha ?: strokeAlpha) * role.edgeScale,
         darkMode = darkMode,
         cardStyle = cardStyle,
         themePalette = themePalette,
+    ).surfaceTouchLight(
+        color = if (darkMode) FrostedGlassTokens.DarkStroke else FrostedGlassTokens.Stroke,
+        enabled = touchLight && role == FrostedGlassRole.Card,
+        parallax = showcaseParallax,
     )
 }
 

@@ -100,11 +100,12 @@ fun StyledSwitch(
     }
     val activeCustomStyle = customStyle.takeIf { resolvedStyle == SwitchStyle.Custom }
     val customImages = rememberCustomSwitchImages(activeCustomStyle)
+    val motion = me.weishu.kernelsu.ui.component.motion.LocalMotionSettings.current
     val progressTarget = if (checked) 1f else 0f
     val knobProgress by animateFloatAsState(
         targetValue = progressTarget,
         animationSpec = tween(
-            durationMillis = activeCustomStyle?.transitionDurationMillis ?: 360,
+            durationMillis = motion.duration(activeCustomStyle?.transitionDurationMillis ?: 220),
             easing = activeCustomStyle?.transitionEasing?.composeEasing() ?: FastOutSlowInEasing,
         ),
         label = "sunMoonSwitchKnob",
@@ -114,9 +115,11 @@ fun StyledSwitch(
     // destination, which made the day/night transition feel discontinuous.
     val trackColor = switchTrackColor(resolvedStyle, knobProgress)
     val ambientMotion = if (
+        motion.ambientEnabled && (
         resolvedStyle == SwitchStyle.CloudStar ||
         resolvedStyle == SwitchStyle.Bb8 ||
         resolvedStyle == SwitchStyle.Sparkle
+        )
     ) {
         val transition = rememberInfiniteTransition(label = "animatedSwitch")
         val motion by transition.animateFloat(

@@ -107,7 +107,7 @@ fun RainUiLayer(modifier: Modifier = Modifier, content: @Composable BoxScope.() 
     val registry = remember { RainSurfaceRegistry() }
     val rootCoordinates = remember { mutableStateOf<LayoutCoordinates?>(null) }
     val palette = rainPalette(settings, isInDarkTheme())
-    val spec = remember(settings) { RainSceneSpec.fromSettings(settings) }
+    val spec = LocalRainRenderSpec.current ?: remember(settings) { RainSceneSpec.fromSettings(settings) }
     val progress = LocalRainSceneProgress.current
     val motionAllowed = settings.motion && progress.rainMotionAllowed()
     val interactionStrength = remember(settings) { rainInteractionStrength(settings) }
@@ -137,7 +137,8 @@ fun RainUiLayer(modifier: Modifier = Modifier, content: @Composable BoxScope.() 
                     if (!rainFrontParticle(index)) return@forEachIndexed
                     val fieldProgress = rainFieldProgress(sceneProgress, index, size, density, margin)
                     val tip = rainParticleTip(particle, fieldProgress, size, wind, margin)
-                    streaks[index]?.let { drawRainStreak(it, tip, wind) }
+                    streaks[index]?.let { drawRainStreak(it, tip, wind,
+                        rainContentClearance(tip, surfaces, 14.dp.toPx())) }
                     var hit: RainSurfaceHit? = null
                     for (surface in surfaceIndex?.candidates(particle).orEmpty()) {
                         val candidate = rainSurfaceHit(particle, fieldProgress, size, surface, wind,

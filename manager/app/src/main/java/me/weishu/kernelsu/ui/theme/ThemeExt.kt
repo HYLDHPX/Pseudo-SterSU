@@ -1,7 +1,7 @@
 package me.weishu.kernelsu.ui.theme
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -67,10 +67,11 @@ fun rememberKernelSUColorScheme(
 
 @Composable
 fun ColorScheme.animateAsState(): ColorScheme {
+    val motion = me.weishu.kernelsu.ui.component.motion.LocalMotionSettings.current
     @Composable
     fun animateColor(color: Color): Color = animateColorAsState(
         targetValue = color,
-        animationSpec = spring(),
+        animationSpec = tween(motion.duration(220), easing = me.weishu.kernelsu.ui.component.motion.UiMotion.Easing),
         label = "theme_color_animation"
     ).value
 
@@ -124,5 +125,72 @@ fun ColorScheme.animateAsState(): ColorScheme {
         tertiaryFixedDim = animateColor(tertiaryFixedDim),
         onTertiaryFixed = animateColor(onTertiaryFixed),
         onTertiaryFixedVariant = animateColor(onTertiaryFixedVariant)
+    )
+}
+
+/** Keep Miuix, embedded Material controls and day/night chrome on the same clock. */
+@Composable
+fun top.yukonga.miuix.kmp.theme.Colors.animateAsState(): top.yukonga.miuix.kmp.theme.Colors {
+    val motion = me.weishu.kernelsu.ui.component.motion.LocalMotionSettings.current
+    @Composable
+    fun animate(color: Color): Color = animateColorAsState(
+        targetValue = color,
+        animationSpec = tween(motion.duration(220), easing = me.weishu.kernelsu.ui.component.motion.UiMotion.Easing),
+        label = "miuixThemeColor",
+    ).value
+    return copy(
+        primary = animate(primary),
+        onPrimary = animate(onPrimary),
+        primaryVariant = animate(primaryVariant),
+        onPrimaryVariant = animate(onPrimaryVariant),
+        error = animate(error),
+        onError = animate(onError),
+        errorContainer = animate(errorContainer),
+        onErrorContainer = animate(onErrorContainer),
+        disabledPrimary = animate(disabledPrimary),
+        disabledOnPrimary = animate(disabledOnPrimary),
+        disabledPrimaryButton = animate(disabledPrimaryButton),
+        disabledOnPrimaryButton = animate(disabledOnPrimaryButton),
+        disabledPrimarySlider = animate(disabledPrimarySlider),
+        primaryContainer = animate(primaryContainer),
+        onPrimaryContainer = animate(onPrimaryContainer),
+        secondary = animate(secondary),
+        onSecondary = animate(onSecondary),
+        secondaryVariant = animate(secondaryVariant),
+        onSecondaryVariant = animate(onSecondaryVariant),
+        disabledSecondary = animate(disabledSecondary),
+        disabledOnSecondary = animate(disabledOnSecondary),
+        disabledSecondaryVariant = animate(disabledSecondaryVariant),
+        disabledOnSecondaryVariant = animate(disabledOnSecondaryVariant),
+        secondaryContainer = animate(secondaryContainer),
+        onSecondaryContainer = animate(onSecondaryContainer),
+        secondaryContainerVariant = animate(secondaryContainerVariant),
+        onSecondaryContainerVariant = animate(onSecondaryContainerVariant),
+        tertiaryContainer = animate(tertiaryContainer),
+        onTertiaryContainer = animate(onTertiaryContainer),
+        tertiaryContainerVariant = animate(tertiaryContainerVariant),
+        background = animate(background),
+        onBackground = animate(onBackground),
+        onBackgroundVariant = animate(onBackgroundVariant),
+        surface = animate(surface),
+        onSurface = animate(onSurface),
+        surfaceVariant = animate(surfaceVariant),
+        onSurfaceSecondary = animate(onSurfaceSecondary),
+        onSurfaceVariantSummary = animate(onSurfaceVariantSummary),
+        onSurfaceVariantActions = animate(onSurfaceVariantActions),
+        disabledOnSurface = animate(disabledOnSurface),
+        surfaceContainer = animate(surfaceContainer),
+        onSurfaceContainer = animate(onSurfaceContainer),
+        onSurfaceContainerVariant = animate(onSurfaceContainerVariant),
+        surfaceContainerHigh = animate(surfaceContainerHigh),
+        onSurfaceContainerHigh = animate(onSurfaceContainerHigh),
+        surfaceContainerHighest = animate(surfaceContainerHighest),
+        onSurfaceContainerHighest = animate(onSurfaceContainerHighest),
+        outline = animate(outline),
+        dividerLine = animate(dividerLine),
+        windowDimming = animate(windowDimming),
+        sliderKeyPoint = animate(sliderKeyPoint),
+        sliderKeyPointForeground = animate(sliderKeyPointForeground),
+        sliderBackground = animate(sliderBackground),
     )
 }

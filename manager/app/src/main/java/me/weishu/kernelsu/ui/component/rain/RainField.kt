@@ -13,7 +13,8 @@ import kotlin.random.Random
 internal data class RainParticle(val x: Float, val phase: Float, val length: Float, val alpha: Float)
 
 internal fun rainParticles(count: Int, scene: RainStyle): List<RainParticle> {
-    val random = Random(scene.value.hashCode())
+    // Scene changes adjust the weather, not the identity/location of every droplet.
+    val random = Random(0x71A91)
     return List(count.coerceIn(0, 160)) {
         RainParticle(random.nextFloat(), random.nextFloat(), random.nextFloat(), random.nextFloat())
     }
@@ -182,8 +183,18 @@ internal fun rainThunderPulse(settings: RainSettings, seconds: Float, motionAllo
         settings.scene != RainStyle.Thunderstorm || settings.intensity <= 0f || !seconds.isFinite() || seconds < 0f) return 0f
     val interval = settings.thunderInterval.takeIf { it.isFinite() }?.coerceIn(8f, 60f) ?: 18f
     val elapsed = seconds % interval - minOf(2.4f, interval * 0.2f)
-    if (elapsed !in 0f..1.32f) return 0f
-    if (elapsed < 0.12f) return sin(elapsed / 0.12f * PI / 2).toFloat()
-    val fade = (1f - (elapsed - 0.12f) / 1.2f).coerceIn(0f, 1f)
-    return fade * fade
+    val rise = if (settings.softThunder) 0.32f else 0.12f
+    val fadeTime = if (settings.softThunder) 1.6f else 1.2f
+    val strength = if (settings.softThunder) 0.38f else 1f
+    if (elapsed !in 0f..(rise + fadeTime)) return 0f
+    if (elapsed < rise) return sin(elapsed / rise * PI / 2).toFloat() * strength
+    val fade = (1f - (elapsed - rise) / fadeTime).coerceIn(0f, 1f)
+    return fade * fade * strength
 }
+
+/** Keep near streaks visible at wet edges, but quieter across dense card body text. */
+internal fun rainContentClearance(tip: Offset, surfaces: List<RainHitSurface>, inset: Float): Float =
+    if (surfaces.any { it.kind == RainSurfaceKind.Card &&
+        it.bounds.width > inset * 2f && it.bounds.height > inset * 2f &&
+        tip.x in (it.bounds.left + inset)..(it.bounds.right - inset) &&
+        tip.y in (it.bounds.top + inset)..(it.bounds.bottom - inset) }) 0.28f else 1f

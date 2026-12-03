@@ -30,7 +30,7 @@ class SettingsPageModeUiTest {
         val home = source("SettingsSidebarScreen.kt")
         val hub = source("SettingsHubScreen.kt")
         val overview = source("SettingsOverviewScreen.kt")
-        val shortcuts = home.substringAfter("item(key = \"sidebar_settings_shortcuts\")")
+        val shortcuts = home.substringAfter("detail = {")
         assertTrue(shortcuts.contains("SettingsShortcut(R.string.settings_page_mode_select"))
         assertTrue(shortcuts.contains("showPageMode = true"))
         assertTrue(hub.indexOf("item(key = \"settings_layout\")") > hub.indexOf("items("))

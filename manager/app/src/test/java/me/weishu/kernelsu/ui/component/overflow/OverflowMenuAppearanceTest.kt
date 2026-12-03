@@ -214,7 +214,7 @@ class OverflowMenuAppearanceTest {
         val backdrop = source("component/overflow/OverflowMenuBackdrop.kt")
         assertTrue(backdrop.contains("LocalSidebarGlassBackdrop.current ?: LocalLiquidGlassBackdrop.current"))
         assertTrue(backdrop.contains("LocalView.current.isHardwareAccelerated"))
-        assertTrue(backdrop.contains("rememberBlurBackdrop(supported && inherited == null)"))
+        assertTrue(backdrop.contains("rememberBlurBackdrop(supported && inherited == null && !wallpaperOnly)"))
         assertTrue(backdrop.contains("inherited == null && state.captureActive && pageBackdrop != null"))
         assertTrue(backdrop.contains("Modifier.layerBackdrop(pageBackdrop)"))
         assertFalse(backdrop.contains("LocalEnableBlur"))

@@ -277,19 +277,7 @@ fun StoreTag(text: String, emphasized: Boolean = false) {
 
 @Composable
 fun StoreLoadingItems() {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        repeat(3) {
-            StorePanel {
-                Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.small) {
-                    Spacer(Modifier.fillMaxWidth(0.55f).height(20.dp))
-                }
-                Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.small) {
-                    Spacer(Modifier.fillMaxWidth().height(12.dp))
-                }
-                Spacer(Modifier.height(8.dp))
-            }
-        }
-    }
+    me.weishu.kernelsu.ui.component.motion.LoadingSkeleton()
 }
 
 @Composable

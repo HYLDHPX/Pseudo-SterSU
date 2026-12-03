@@ -66,6 +66,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
@@ -781,9 +782,25 @@ private fun WallpaperQueue(
         itemsIndexed(entries, key = { _, entry -> entry.uriString }) { index, entry ->
             val state = rememberModuleCardWallpaperLoadState(entry, maxSide = 260)
             var dragDistance by remember(entry.uriString) { mutableFloatStateOf(0f) }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            var dragging by remember(entry.uriString) { mutableStateOf(false) }
+            val dragScale by androidx.compose.animation.core.animateFloatAsState(
+                if (dragging) 1.035f else 1f,
+                androidx.compose.animation.core.tween(
+                    me.weishu.kernelsu.ui.component.motion.LocalMotionSettings.current.duration(120)),
+                label = "wallpaperDragLift",
+            )
+            Column(
+                modifier = Modifier.animateItem(
+                    fadeInSpec = null,
+                    placementSpec = androidx.compose.animation.core.tween(
+                        me.weishu.kernelsu.ui.component.motion.LocalMotionSettings.current.duration(220)),
+                    fadeOutSpec = null,
+                ),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 Box(
                     modifier = Modifier
+                        .graphicsLayer { scaleX = dragScale; scaleY = dragScale }
                         .width(104.dp)
                         .aspectRatio(MODULE_CARD_WALLPAPER_ASPECT_RATIO)
                         .clip(RoundedCornerShape(8.dp))
@@ -801,8 +818,9 @@ private fun WallpaperQueue(
                         .pointerInput(enabled, index, entries.size) {
                             if (!enabled) return@pointerInput
                             detectDragGesturesAfterLongPress(
-                                onDragEnd = { dragDistance = 0f },
-                                onDragCancel = { dragDistance = 0f },
+                                onDragStart = { dragging = true },
+                                onDragEnd = { dragDistance = 0f; dragging = false },
+                                onDragCancel = { dragDistance = 0f; dragging = false },
                             ) { change, amount ->
                                 change.consume()
                                 dragDistance += amount.x

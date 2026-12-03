@@ -89,7 +89,7 @@ class SuperUserLayoutContractTest {
 
     @Test
     fun titleSearchAndListKeepTopSpacingInBothMiuixLayouts() {
-        assertTrue(miuix.contains("modifier = Modifier.padding(top = 8.dp)"))
+        assertTrue(miuix.contains("AdaptiveCardList("))
         assertTrue(miuix.contains("8.dp + 4.dp * (1f - scrollBehavior.state.collapsedFraction)"))
         assertTrue(miuix.contains("top = innerPadding.calculateTopPadding() + 12.dp"))
         assertTrue(sidebar.contains("topContentPadding = if (sidebar) 8.dp else 0.dp"))

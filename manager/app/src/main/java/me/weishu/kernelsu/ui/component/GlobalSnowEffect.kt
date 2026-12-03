@@ -1,12 +1,6 @@
 package me.weishu.kernelsu.ui.component
 
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -79,16 +73,7 @@ fun GlobalSnowEffectOverlay(
     val flakes = remember(effect) {
         List(spec.count) { index -> SnowFlake.create(index, spec, effect.value.hashCode()) }
     }
-    val transition = rememberInfiniteTransition(label = "globalSnow")
-    val progress by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = spec.cycleMillis, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "globalSnowProgress",
-    )
+    val progress by me.weishu.kernelsu.ui.component.motion.rememberAmbientPhase(spec.cycleMillis, initialValue = 0f)
 
     Canvas(modifier = modifier.fillMaxSize()) {
         if (size.width <= 1f || size.height <= 1f) return@Canvas
@@ -138,16 +123,7 @@ private fun GlobalStarfieldEffect(modifier: Modifier) {
     val stars = remember {
         List(STAR_COUNT) { index -> GlobalStar.create(index) }
     }
-    val transition = rememberInfiniteTransition(label = "globalStarfield")
-    val progress by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = STAR_CYCLE_MILLIS, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "globalStarfieldProgress",
-    )
+    val progress by me.weishu.kernelsu.ui.component.motion.rememberAmbientPhase(18_000, initialValue = 0f)
 
     Canvas(modifier = modifier.fillMaxSize()) {
         if (size.width <= 1f || size.height <= 1f) return@Canvas

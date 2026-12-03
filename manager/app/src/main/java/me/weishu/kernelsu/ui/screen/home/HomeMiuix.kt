@@ -1,4 +1,5 @@
 package me.weishu.kernelsu.ui.screen.home
+import androidx.compose.animation.animateContentSize
 
 import android.content.ClipData
 import android.content.Context
@@ -7,11 +8,6 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import me.weishu.kernelsu.ui.component.passthrough.Image
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -100,6 +96,7 @@ import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.KernelVersion
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.component.CustomVideoBackground
+import me.weishu.kernelsu.ui.component.AdaptiveHomeLayout
 import me.weishu.kernelsu.ui.component.HomeLayoutCanvas
 import me.weishu.kernelsu.ui.component.HomeLayoutEditor
 import me.weishu.kernelsu.ui.component.HomeLayoutStickerLayer
@@ -246,28 +243,37 @@ fun HomePagerMiuix(
                                 isLandscapeOverride = homeLayoutLandscapeOverride,
                             )
                         } else {
-                            if (classicHomeLayoutEnabled) {
-                                ClassicMiuixStatusCard(
-                                    state = state,
-                                    actions = actions,
-                                    installFeedbackActive = installFeedbackActive,
-                                )
-                            } else {
-                                StatusCard(
-                                    state = state,
-                                    actions = actions,
-                                    installFeedbackActive = installFeedbackActive,
-                                )
-                            }
-                            WarningSummaryCard(messages = warningMessages)
-                            InfoCard(
-                                systemInfo = state.systemInfo,
-                                hookTypes = state.kernelHookTypes,
-                            )
-                            SecondaryLinksCard(
-                                onOpenUrl = actions.onOpenUrl,
-                                showSupport = state.showHomeSupportCard,
-                                showLearn = state.showHomeLearnCard,
+                            AdaptiveHomeLayout(
+                                primaryFraction = 0.44f,
+                                primary = {
+                                    if (classicHomeLayoutEnabled) {
+                                        ClassicMiuixStatusCard(
+                                            state = state,
+                                            actions = actions,
+                                            installFeedbackActive = installFeedbackActive,
+                                        )
+                                    } else {
+                                        StatusCard(
+                                            state = state,
+                                            actions = actions,
+                                            installFeedbackActive = installFeedbackActive,
+                                        )
+                                    }
+                                    WarningSummaryCard(messages = warningMessages)
+                                },
+                                detail = {
+                                    InfoCard(
+                                        systemInfo = state.systemInfo,
+                                        hookTypes = state.kernelHookTypes,
+                                    )
+                                },
+                                supporting = {
+                                    SecondaryLinksCard(
+                                        onOpenUrl = actions.onOpenUrl,
+                                        showSupport = state.showHomeSupportCard,
+                                        showLearn = state.showHomeLearnCard,
+                                    )
+                                },
                             )
                         }
                         Spacer(Modifier.height(bottomInnerPadding))
@@ -647,6 +653,7 @@ private fun ActivatedLkmCard(
                 .fillMaxWidth()
                 .homeLiquidGlassSurface(
                     enabled = !hasLkmWallpaper,
+                    showcaseParallax = true,
                 ),
             colors = homeLiquidGlassCardColors(
                 color = containerColor,
@@ -1307,25 +1314,13 @@ private fun StatusIconBubbleMiuix(
     pulse: Boolean,
     loading: Boolean,
 ) {
-    val transition = rememberInfiniteTransition(label = "miuix_status_icon_pulse")
-    val pulseScale by transition.animateFloat(
-        initialValue = 0.92f,
-        targetValue = 1.14f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "miuix_status_icon_scale"
+    val phase by me.weishu.kernelsu.ui.component.motion.rememberAmbientPhase(
+        1800, enabled = pulse, initialValue = 0f,
     )
-    val pulseAlpha by transition.animateFloat(
-        initialValue = 0.08f,
-        targetValue = 0.24f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "miuix_status_icon_alpha"
-    )
+    val motion = me.weishu.kernelsu.ui.component.motion.LocalMotionSettings.current
+    val wave = if (motion.ambientEnabled) (kotlin.math.sin(phase * 2f * Math.PI.toFloat()) + 1f) / 2f else 0.5f
+    val pulseScale = 0.96f + wave * 0.12f
+    val pulseAlpha = 0.08f + wave * 0.10f
 
     Box(modifier = Modifier.size(42.dp), contentAlignment = Alignment.Center) {
         if (pulse) {
@@ -1346,11 +1341,9 @@ private fun StatusIconBubbleMiuix(
             contentAlignment = Alignment.Center
         ) {
             if (loading) {
-                CircularProgressIndicator(
-                    progress = 0.64f,
-                    size = 23.dp,
-                    strokeWidth = 2.2.dp
-                )
+                Box(Modifier.size(23.dp)) {
+                    top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator(color = accentColor)
+                }
             } else {
                 Icon(
                     modifier = Modifier.size(24.dp),
@@ -1372,16 +1365,7 @@ private fun InstallActionRowMiuix(
     showJailbreak: Boolean,
     onJailbreakClick: () -> Unit,
 ) {
-    val transition = rememberInfiniteTransition(label = "miuix_install_progress")
-    val progress by transition.animateFloat(
-        initialValue = 0.2f,
-        targetValue = 0.86f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 850),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "miuix_install_progress_value"
-    )
+    // Preparation has no measurable percentage; show indeterminate feedback.
 
     if (installFeedbackActive) {
         Row(
@@ -1391,11 +1375,9 @@ private fun InstallActionRowMiuix(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            CircularProgressIndicator(
-                progress = progress,
-                size = 18.dp,
-                strokeWidth = 2.dp
-            )
+            Box(Modifier.size(18.dp)) {
+                top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator(color = accentColor)
+            }
             Text(
                 text = stringResource(R.string.home_install_preparing),
                 color = accentColor,
@@ -2547,7 +2529,11 @@ private fun InfoRowMiuix(
     trailingAction: (@Composable () -> Unit)? = null,
 ) {
     val contentModifier = if (onExpandToggle != null) {
-        Modifier.clickable(onClick = onExpandToggle)
+        Modifier.clickable(onClick = onExpandToggle).then(
+            Modifier.animateContentSize(androidx.compose.animation.core.tween(
+                me.weishu.kernelsu.ui.component.motion.LocalMotionSettings.current.duration(220),
+                easing = me.weishu.kernelsu.ui.component.motion.UiMotion.Easing)),
+        )
     } else {
         Modifier
     }
@@ -2591,13 +2577,12 @@ private fun InfoRowMiuix(
                     overflow = TextOverflow.Ellipsis
                 )
                 if (expanded != null && onExpandToggle != null) {
+                    val arrow by androidx.compose.animation.core.animateFloatAsState(if (expanded) 180f else 0f,
+                        androidx.compose.animation.core.tween(me.weishu.kernelsu.ui.component.motion.LocalMotionSettings.current.duration(220),
+                            easing = me.weishu.kernelsu.ui.component.motion.UiMotion.Easing), label = "fingerprintArrow")
                     Icon(
-                        modifier = Modifier.size(18.dp),
-                        imageVector = if (expanded) {
-                            Icons.Rounded.ExpandLess
-                        } else {
-                            Icons.Rounded.ExpandMore
-                        },
+                        modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = arrow },
+                        imageVector = Icons.Rounded.ExpandMore,
                         contentDescription = stringResource(
                             if (expanded) R.string.home_collapse_fingerprint else R.string.home_expand_fingerprint
                         ),
@@ -2653,6 +2638,7 @@ private fun Modifier.homeLiquidGlassSurface(
     enabled: Boolean = true,
     surfaceColor: Color = Color.Unspecified,
     surfaceAlpha: Float = 0.58f,
+    showcaseParallax: Boolean = false,
 ): Modifier {
     if (isRainInterfaceStyle()) {
         return snowMiuixCardSurface(
@@ -2677,6 +2663,7 @@ private fun Modifier.homeLiquidGlassSurface(
         refractionAmount = 9.dp,
         strokeAlpha = 0.66f,
         cardStyle = FrostedGlassCardStyle.Mist,
+        showcaseParallax = showcaseParallax,
     ).snowMiuixCardSurface(
         shape = RoundedCornerShape(18.dp),
     )

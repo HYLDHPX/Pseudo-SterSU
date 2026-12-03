@@ -152,18 +152,20 @@ fun KernelSUTheme(
     val currentAppSettings = appSettings ?: ThemeController.getAppSettings(context)
     val currentAppFontState = appFontState ?: readAppFontState(context)
 
-    when (uiMode) {
-        UiMode.Miuix -> MiuixKernelSUTheme(
-            appSettings = currentAppSettings,
-            appFontState = currentAppFontState,
-            content = content
-        )
+    me.weishu.kernelsu.ui.component.motion.MotionTheme {
+        when (uiMode) {
+            UiMode.Miuix -> MiuixKernelSUTheme(
+                appSettings = currentAppSettings,
+                appFontState = currentAppFontState,
+                content = content
+            )
 
-        UiMode.Material -> MaterialKernelSUTheme(
-            appSettings = currentAppSettings,
-            appFontState = currentAppFontState,
-            content = content
-        )
+            UiMode.Material -> MaterialKernelSUTheme(
+                appSettings = currentAppSettings,
+                appFontState = currentAppFontState,
+                content = content
+            )
+        }
     }
 }
 

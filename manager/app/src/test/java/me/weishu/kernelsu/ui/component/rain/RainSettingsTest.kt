@@ -18,6 +18,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RainSettingsTest {
+    @Test fun softThunderPreferenceIsScopedToEachLayoutAndPersistsWithCustomFrames() {
+        val memory = MemoryPreferences()
+        for (layout in RainLayout.entries) {
+            val settings = RainSettings(active = true, layout = layout, softThunder = layout != RainLayout.Material,
+                cardBorder = RainCardBorder.Double)
+            memory.prefs.edit().putRainSettings(settings).apply()
+            assertEquals(settings, readRainSettings(memory.prefs, requestedLayout = layout))
+        }
+        assertTrue(readRainSettings(memory.prefs, requestedLayout = RainLayout.Sidebar).softThunder)
+        assertFalse(readRainSettings(memory.prefs, requestedLayout = RainLayout.Material).softThunder)
+    }
+
     @Test fun layoutsResolveToThreeRealPageFamiliesWithoutChangingOtherStyles() {
         assertEquals(listOf(UiMode.Miuix, UiMode.Material, UiMode.Material), RainLayout.entries.map {
             UiMode.fromValue(resolveRainLayoutStyle("rain", RainSettings(layout = it)))
@@ -274,7 +286,7 @@ class RainSettingsTest {
             rainSettingKey(RainLayout.Sidebar, "card_border") to "unknown",
             rainSettingKey(RainLayout.Sidebar, "card_interior") to 3,
         ))
-        assertEquals(RainCardBorder.Double, readRainSettings(memory.prefs).cardBorder)
+        assertEquals(RainCardBorder.Outline, readRainSettings(memory.prefs).cardBorder)
         assertEquals(RainCardInterior.Mist, readRainSettings(memory.prefs).cardInterior)
         listOf("card_border", "card_interior").forEach { key ->
             listOf("unknown", true, 3).forEach { value ->

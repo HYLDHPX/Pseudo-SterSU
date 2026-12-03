@@ -366,37 +366,9 @@ private fun CloudThemeRecordBadge(
 
 @Composable
 private fun CloudThemeLoadingCard() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(8.dp),
-        color = cloudThemeSurfaceColor(),
-    ) {
-        Column {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-                    .background(cloudThemeMutedColor().copy(alpha = 0.12f)),
-            )
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth(0.55f)
-                        .height(18.dp)
-                        .background(cloudThemeMutedColor().copy(alpha = 0.13f), RoundedCornerShape(4.dp))
-                )
-                Box(
-                    Modifier
-                        .fillMaxWidth(0.86f)
-                        .height(12.dp)
-                        .background(cloudThemeMutedColor().copy(alpha = 0.09f), RoundedCornerShape(4.dp))
-                )
-            }
-        }
-    }
+    me.weishu.kernelsu.ui.component.motion.LoadingSkeleton(
+        layout = me.weishu.kernelsu.ui.component.motion.SkeletonLayout.Gallery,
+    )
 }
 
 @Composable
@@ -483,7 +455,8 @@ internal fun CloudThemeRemoteImage(
         modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
         contentAlignment = Alignment.Center,
     ) {
-        val loadedBitmap = bitmap
+        me.weishu.kernelsu.ui.component.motion.MotionContent(bitmap != null) { loaded ->
+        val loadedBitmap = bitmap.takeIf { loaded }
         if (loadedBitmap != null) {
             Image(
                 bitmap = loadedBitmap.asImageBitmap(),
@@ -500,6 +473,7 @@ internal fun CloudThemeRemoteImage(
             )
         }
     }
+}
 }
 
 @Composable

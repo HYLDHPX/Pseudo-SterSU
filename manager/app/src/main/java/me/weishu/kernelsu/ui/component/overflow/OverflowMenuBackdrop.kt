@@ -34,6 +34,8 @@ internal val LocalOverflowMenuBackdrop = staticCompositionLocalOf<OverflowMenuBa
 @Composable
 internal fun OverflowMenuBackdrop(
     modifier: Modifier = Modifier,
+    wallpaperBackdrop: Backdrop? = null,
+    wallpaperOnly: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     // The root capture includes the wallpaper as well as the page. Reuse it in
@@ -43,9 +45,9 @@ internal fun OverflowMenuBackdrop(
         return
     }
     // The wallpaper layer retains image details that an opaque page underlay can cover.
-    val inherited = LocalSidebarGlassBackdrop.current ?: LocalLiquidGlassBackdrop.current
+    val inherited = wallpaperBackdrop ?: LocalSidebarGlassBackdrop.current ?: LocalLiquidGlassBackdrop.current
     val supported = !LocalInspectionMode.current && LocalView.current.isHardwareAccelerated
-    val pageBackdrop = rememberBlurBackdrop(supported && inherited == null)
+    val pageBackdrop = rememberBlurBackdrop(supported && inherited == null && !wallpaperOnly)
     val state = remember(inherited, pageBackdrop) { OverflowMenuBackdropState(inherited ?: pageBackdrop) }
     CompositionLocalProvider(LocalOverflowMenuBackdrop provides state) {
         Box(

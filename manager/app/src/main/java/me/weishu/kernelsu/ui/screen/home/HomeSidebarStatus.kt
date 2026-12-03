@@ -242,7 +242,13 @@ private fun SidebarMetricRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
-            .clickable(enabled = enabled, onClick = onClick),
+            // Keep interaction feedback from covering the shared wallpaper with a rectangle.
+            .clickable(
+                enabled = enabled,
+                interactionSource = null,
+                indication = null,
+                onClick = onClick,
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -256,7 +262,9 @@ private fun SidebarMetricRow(
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.width(12.dp))
-        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = colors.text)
+        me.weishu.kernelsu.ui.component.motion.MotionContent(value) { displayedValue ->
+            Text(displayedValue, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = colors.text)
+        }
     }
 }
 

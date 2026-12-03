@@ -37,7 +37,6 @@ import me.weishu.kernelsu.ui.component.passthrough.MaterialText as Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,7 +68,7 @@ import me.weishu.kernelsu.ui.util.SidebarSide
 import me.weishu.kernelsu.ui.util.SidebarWidgetConfig
 import me.weishu.kernelsu.ui.util.SidebarWidgetType
 import me.weishu.kernelsu.ui.util.persistCustomImageReference
-import me.weishu.kernelsu.ui.util.readSidebarWidgetConfig
+import me.weishu.kernelsu.ui.util.rememberSidebarWidgetConfig
 import me.weishu.kernelsu.ui.util.releaseCustomImageReference
 import me.weishu.kernelsu.ui.util.takePersistableImageReadPermission
 import me.weishu.kernelsu.ui.util.writeSidebarWidgetConfig
@@ -78,7 +77,7 @@ import me.weishu.kernelsu.ui.util.writeSidebarWidgetConfig
 fun SidebarWidgetSettingsScreen() {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
-    var config by remember { mutableStateOf(readSidebarWidgetConfig(context)) }
+    val config = rememberSidebarWidgetConfig()
     var selectedPageName by rememberSaveable { mutableStateOf<String?>(null) }
     val systemDark = isInDarkTheme()
     var editingDark by rememberSaveable { mutableStateOf(systemDark) }
@@ -86,7 +85,6 @@ fun SidebarWidgetSettingsScreen() {
 
     fun update(next: SidebarWidgetConfig) {
         val normalized = next.normalized()
-        config = normalized
         writeSidebarWidgetConfig(context, normalized)
     }
 

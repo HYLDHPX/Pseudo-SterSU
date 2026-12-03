@@ -164,6 +164,8 @@
     <string name="module_failed_to_enable">Failed to enable module: %s</string>
     <string name="module_failed_to_disable">Failed to disable module: %s</string>
     <string name="module_empty">No module installed</string>
+    <string name="module_empty_summary">Install a module ZIP to get started. Your installed modules and their controls will appear here.</string>
+    <string name="settings_quick_actions">Quick actions</string>
     <string name="module_search_hint">Search installed modules</string>
     <string name="module_search_empty">No matching modules</string>
     <string name="module_failed_to_load">Failed to load module list</string>
@@ -3690,4 +3692,18 @@
     <string name="interface_styles_installed">Installed · Tap to apply</string>
     <string name="interface_styles_variants">%1$d installed variants · Tap to expand</string>
     <string name="interface_style_preview_artwork">Style illustration</string>
+    <string name="home_card_corners_title">Home card corners</string>
+    <string name="home_card_corners_summary">Adjust each home card and its four corners independently</string>
+    <string name="home_card_corners_hint">Choose a card and theme. Changes save automatically and do not affect other cards, wallpapers or transparency.</string>
+    <string name="home_card_corners_preview">Corner preview</string>
+    <string name="home_card_corners_custom">Custom corner radius</string>
+    <string name="home_card_corners_default">Following the interface style\u2019s default corners</string>
+    <string name="home_card_corners_link">Link all four corners</string>
+    <string name="home_card_corners_all">All corners</string>
+    <string name="home_card_corners_top_left">Top left</string>
+    <string name="home_card_corners_top_right">Top right</string>
+    <string name="home_card_corners_bottom_left">Bottom left</string>
+    <string name="home_card_corners_bottom_right">Bottom right</string>
+    <string name="home_card_corners_value">%1$d dp</string>
+    <string name="home_card_corners_reset">Restore default corners</string>
 </resources>

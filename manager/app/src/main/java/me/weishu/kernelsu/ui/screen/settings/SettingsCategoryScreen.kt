@@ -467,6 +467,7 @@ private fun HomeManagerSettingsContent(
     onSetShowLearnCard: (Boolean) -> Unit,
     onOpen: (Route) -> Unit,
 ) {
+    var showCardCorners by rememberSaveable { mutableStateOf(false) }
     SettingsGroup(stringResource(R.string.settings_group_manager)) {
         SettingsActionRow(
             title = stringResource(R.string.settings_manager_identity),
@@ -482,6 +483,14 @@ private fun HomeManagerSettingsContent(
         )
     }
     SettingsGroup(stringResource(R.string.settings_group_home_cards)) {
+        if (uiState.uiMode == InterfaceStyle.SidebarWidget.value) {
+            SettingsActionRow(
+                title = stringResource(R.string.home_card_corners_title),
+                summary = stringResource(R.string.home_card_corners_summary),
+                icon = Icons.Rounded.Tune,
+                onClick = { showCardCorners = true },
+            )
+        }
         SettingsSwitchRow(
             title = stringResource(R.string.settings_show_home_support_card),
             summary = stringResource(R.string.settings_show_home_support_card_summary),
@@ -496,6 +505,9 @@ private fun HomeManagerSettingsContent(
             checked = uiState.showHomeLearnCard,
             onCheckedChange = onSetShowLearnCard,
         )
+    }
+    if (showCardCorners && uiState.uiMode == InterfaceStyle.SidebarWidget.value) {
+        HomeCardCornersDialog(onDismissRequest = { showCardCorners = false })
     }
 }
 

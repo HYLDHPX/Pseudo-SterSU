@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -38,10 +39,15 @@ import me.weishu.kernelsu.ui.util.SidebarHomeCardId
 import me.weishu.kernelsu.ui.util.SidebarHomeCardStyle
 import me.weishu.kernelsu.ui.util.SidebarHomeCards
 import me.weishu.kernelsu.ui.util.SidebarMaterial
+import me.weishu.kernelsu.ui.util.HomeCardCorners
 import top.yukonga.miuix.kmp.blur.blur
 import top.yukonga.miuix.kmp.blur.drawBackdrop
 
 internal val LocalSidebarHomeCards = staticCompositionLocalOf { SidebarHomeCards() }
+
+internal fun HomeCardCorners.toShape(): AbsoluteRoundedCornerShape = normalized().let {
+    AbsoluteRoundedCornerShape(it.topLeft.dp, it.topRight.dp, it.bottomRight.dp, it.bottomLeft.dp)
+}
 
 internal data class CardReadability(val ink: Color, val scrim: Color, val alpha: Float)
 
@@ -119,7 +125,7 @@ internal fun SidebarHomeCardSurface(
     val backdrop = LocalSidebarGlassBackdrop.current
     val material = if (style.material == SidebarCardMaterial.LiquidGlass) SidebarMaterial.LiquidGlass else SidebarMaterial.NeumorphicGlass
     val mode = sidebarGlassMode(material, Build.VERSION.SDK_INT, LocalView.current.isHardwareAccelerated, backdrop != null)
-    val shape = MaterialTheme.shapes.large
+    val shape = style.corners?.toShape() ?: MaterialTheme.shapes.large
     val glassModifier = if (glass && backdrop != null && mode != SidebarGlassMode.Fallback) {
         Modifier.drawBackdrop(
             backdrop = backdrop,

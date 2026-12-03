@@ -7,6 +7,7 @@ import me.weishu.kernelsu.ui.component.passthrough.MaterialText as Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import me.weishu.kernelsu.ui.component.motion.dialogMotion
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
@@ -32,7 +33,7 @@ fun ExpressiveDialog(
     AlertDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = confirmButton,
-        modifier = modifier,
+        modifier = modifier.dialogMotion(),
         dismissButton = dismissButton,
         icon = icon,
         title = title,

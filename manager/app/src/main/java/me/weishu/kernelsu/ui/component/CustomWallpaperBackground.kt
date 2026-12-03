@@ -222,15 +222,18 @@ fun CustomWallpaperRoot(
     val usePagerBackgrounds = pagerBackgrounds.isNotEmpty() && horizontalPagerPosition != null
     val rainSettings = me.weishu.kernelsu.ui.component.rain.LocalRainSettings.current
     val hasWallpaper = !uriString.isNullOrBlank() || !videoUriString.isNullOrBlank()
+    val renderSpec = me.weishu.kernelsu.ui.component.rain.rememberRainRenderSpec(rainSettings)
     val rainProgress = me.weishu.kernelsu.ui.component.rain.rememberRainSceneProgress(
         enabled = rainSettings.drawingEnabled(hasWallpaper) && rainSettings.motion,
         style = rainSettings.scene, settings = rainSettings,
+        cycleMillis = renderSpec.cycleMillis,
     )
     // Retain pager interpolation while allowing embedded scroll containers to move the backdrop.
     val backgroundMotionModifier = Modifier.backgroundScrollFollowMotion(backgroundScrollFollowState)
 
     CompositionLocalProvider(
         me.weishu.kernelsu.ui.component.rain.LocalRainSceneProgress provides rainProgress,
+        me.weishu.kernelsu.ui.component.rain.LocalRainRenderSpec provides renderSpec,
         me.weishu.kernelsu.ui.component.rain.LocalRainCoveredByWallpaper provides hasWallpaper,
     ) {
         me.weishu.kernelsu.ui.component.rain.RainUiLayer(

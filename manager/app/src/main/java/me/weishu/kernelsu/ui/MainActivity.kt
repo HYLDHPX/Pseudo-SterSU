@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -895,14 +896,19 @@ class MainActivity : ComponentActivity() {
                     val sidebarConfig = if (sidebarStyleActive) rememberSidebarWidgetConfig() else null
                     val sidebarMaterial = if (rainSettings.active) SidebarMaterial.Flat else sidebarConfig?.material ?: SidebarMaterial.Flat
                     val sidebarGlassBackdrop = rememberSidebarGlassBackdrop(
-                        enabled = canCaptureSidebarWallpaper(
+                        enabled = me.weishu.kernelsu.ui.component.liquid.canCaptureFrostedWallpaper(
+                            uiState.interfaceStyle == InterfaceStyle.LiquidGlass.value && uiState.enableBlur && uiState.blurIntensity > 0f,
+                            effectiveBackground.videoUriString, pagerBackgrounds.any { it.hasVideo },
+                        ) || canCaptureSidebarWallpaper(
                             sidebarStyleActive, sidebarMaterial,
                             effectiveBackground.videoUriString, pagerBackgrounds.any { it.hasVideo },
                             homeCardsNeedGlass = sidebarConfig?.homeCards?.needsBackdrop(darkMode) == true,
                         ),
                     )
                     val sidebarWallpaperModifier = if (sidebarGlassBackdrop != null) {
-                        Modifier.layerBackdrop(sidebarGlassBackdrop).sidebarGlassUnderlay(darkMode)
+                        if (uiState.interfaceStyle == InterfaceStyle.LiquidGlass.value) {
+                            Modifier.layerBackdrop(sidebarGlassBackdrop).background(liquidGlassBackdropColor())
+                        } else Modifier.layerBackdrop(sidebarGlassBackdrop).sidebarGlassUnderlay(darkMode)
                     } else Modifier
                     val hasCustomBackground =
                         !effectiveBackground.wallpaperUriString.isNullOrBlank() ||
@@ -933,6 +939,8 @@ class MainActivity : ComponentActivity() {
                     )
 
                     me.weishu.kernelsu.ui.component.overflow.OverflowMenuBackdrop(
+                        wallpaperBackdrop = if (uiState.interfaceStyle == InterfaceStyle.LiquidGlass.value) sidebarGlassBackdrop else null,
+                        wallpaperOnly = uiState.interfaceStyle == InterfaceStyle.LiquidGlass.value,
                         modifier = Modifier
                             .fillMaxSize()
                             .backgroundScrollFollowController(backgroundScrollFollowState)
@@ -965,6 +973,7 @@ class MainActivity : ComponentActivity() {
                                 LocalImmersiveBackgroundActive provides immersiveBackgroundActive,
                                 LocalBackgroundScrollFollowState provides backgroundScrollFollowState,
                                 LocalSidebarGlassBackdrop provides sidebarGlassBackdrop,
+                                me.weishu.kernelsu.ui.component.liquid.LocalFrostedFloatingBlurRequested provides uiState.enableFloatingBottomBarBlur,
                                 LocalSidebarGlassBackground provides effectiveBackground,
                                 me.weishu.kernelsu.ui.component.rain.LocalRainCoveredByWallpaper provides
                                     hasCustomBackground,
@@ -988,7 +997,8 @@ class MainActivity : ComponentActivity() {
                                     if (immersiveBackgroundActive) {
                                         StatusBarContrastScrim(darkMode = darkMode)
                                     }
-                                    CompositionLocalProvider(LocalLiquidGlassBackdrop provides globalGlassBackdrop) {
+                                    CompositionLocalProvider(LocalLiquidGlassBackdrop provides
+                                        (if (uiState.interfaceStyle == InterfaceStyle.LiquidGlass.value) sidebarGlassBackdrop else globalGlassBackdrop)) {
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxSize()
@@ -1631,6 +1641,7 @@ fun MainScreen(
     SideEffect { onNavigationBadgeChanged(navigationBadge) }
     val surfaceColor = liquidGlassBackdropColor()
     val blurBackdrop = rememberBlurBackdrop(enableBlur)
+    val inheritedGlassBackdrop = LocalLiquidGlassBackdrop.current
     val floatingBarBackdrop = if (enableFloatingBottomBar && enableFloatingBottomBarBlur) {
         rememberLayerBackdrop {
             drawRect(surfaceColor)
@@ -1693,7 +1704,7 @@ fun MainScreen(
 
     CompositionLocalProvider(
         LocalMainPagerState provides mainPagerState,
-        LocalLiquidGlassBackdrop provides blurBackdrop,
+        LocalLiquidGlassBackdrop provides (inheritedGlassBackdrop ?: blurBackdrop),
     ) {
         val contentReady = rememberContentReady()
         val currentPagerContent = androidx.compose.runtime.rememberUpdatedState<@Composable (Dp) -> Unit> { bottomInnerPadding ->
@@ -1724,6 +1735,7 @@ fun MainScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .clipToBounds()
+                        .onSizeChanged { mainPagerState.onViewportWidthChanged(it.width) }
                         .then(
                             if (floatingBarBackdrop != null && !kpmPageActive) {
                                 Modifier.layerBackdrop(floatingBarBackdrop)
@@ -1913,8 +1925,12 @@ fun MainScreen(
 }
 
 internal fun mainPagerContentMaxWidth(destination: MainDestination?, sidebarStyle: Boolean): Dp = when {
-    sidebarStyle || destination == MainDestination.Settings -> SidebarUiTokens.ContentMaxWidth
+    destination == MainDestination.Home -> SidebarUiTokens.ContentMaxWidth
+    destination == MainDestination.SuperUser -> SidebarUiTokens.ContentMaxWidth
+    destination == MainDestination.Module -> SidebarUiTokens.ContentMaxWidth
+    destination == MainDestination.Settings -> SidebarUiTokens.ContentMaxWidth
     destination == MainDestination.Kpm -> 960.dp
+    sidebarStyle -> SidebarUiTokens.ContentMaxWidth
     else -> SidebarUiTokens.DetailMaxWidth
 }
 

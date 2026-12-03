@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="module_empty_summary">选择模块 ZIP 文件开始安装。已安装的模块和管理操作将显示在这里。</string>
+    <string name="settings_quick_actions">快捷操作</string>
     <string name="theme_comments_account_title">评论账号</string>
     <string name="theme_comments_account_entry">邮箱登录与注册 · 设置头像和名称</string>
     <string name="kpm_running_runtime">当前运行的 KernelPatch：%1$s</string>
@@ -3643,4 +3645,18 @@
     <string name="interface_styles_installed">已安装 · 点按应用</string>
     <string name="interface_styles_variants">已安装 %1$d 种变体 · 点按展开</string>
     <string name="interface_style_preview_artwork">风格示意</string>
+    <string name="home_card_corners_title">主页卡片圆角</string>
+    <string name="home_card_corners_summary">分别调整每张卡片及其四个角的 R 角大小</string>
+    <string name="home_card_corners_hint">选择卡片和明暗模式后调整，自动保存。不会影响其它卡片、壁纸或透明度。</string>
+    <string name="home_card_corners_preview">圆角效果预览</string>
+    <string name="home_card_corners_custom">自定义圆角</string>
+    <string name="home_card_corners_default">当前跟随界面风格的默认圆角</string>
+    <string name="home_card_corners_link">四角联动</string>
+    <string name="home_card_corners_all">四周圆角</string>
+    <string name="home_card_corners_top_left">左上角</string>
+    <string name="home_card_corners_top_right">右上角</string>
+    <string name="home_card_corners_bottom_left">左下角</string>
+    <string name="home_card_corners_bottom_right">右下角</string>
+    <string name="home_card_corners_value">%1$d dp</string>
+    <string name="home_card_corners_reset">恢复默认圆角</string>
 </resources>

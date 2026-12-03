@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rain_soft_thunder">Soft lightning</string>
+    <string name="rain_soft_thunder_summary">Gentler, slower light reflected across cards and navigation. Rainfall and sound volume stay unchanged.</string>
+</resources>

@@ -15,15 +15,12 @@ import me.weishu.kernelsu.ui.LocalUiMode
 import me.weishu.kernelsu.ui.UiMode
 import me.weishu.kernelsu.ui.theme.LocalBlurIntensity
 import me.weishu.kernelsu.ui.theme.LocalImmersiveBackgroundActive
-import me.weishu.kernelsu.ui.component.liquid.lens
 import me.weishu.kernelsu.ui.component.liquid.liquidGlassBackdropColor
 import me.weishu.kernelsu.ui.component.liquid.liquidGlassSurfaceColor
-import me.weishu.kernelsu.ui.component.liquid.vibrancy
+import me.weishu.kernelsu.ui.component.liquid.globalLiquidGlassSurface
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurColors
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import top.yukonga.miuix.kmp.blur.blur
-import top.yukonga.miuix.kmp.blur.drawBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.shader.isRenderEffectSupported
@@ -43,12 +40,14 @@ fun rememberBlurBackdrop(enableBlur: Boolean): LayerBackdrop? {
 fun BlurredBar(
     backdrop: LayerBackdrop?,
     blurActive: Boolean = true,
+    backgroundOpacity: Float? = null,
     content: @Composable () -> Unit,
 ) {
     val isLiquidGlass = LocalInterfaceStyle.current == InterfaceStyle.LiquidGlass.value
     val immersiveBackgroundActive = LocalImmersiveBackgroundActive.current
     val blurIntensity = LocalBlurIntensity.current
     val liquidShape = remember { RoundedCornerShape(0.dp) }
+    val passthrough = me.weishu.kernelsu.ui.theme.LocalUiPassthroughSettings.current
     val surfaceColor = when {
         isLiquidGlass -> liquidGlassSurfaceColor()
         LocalUiMode.current == UiMode.Material -> MaterialTheme.colorScheme.surface
@@ -56,27 +55,14 @@ fun BlurredBar(
     }
     Box(
         modifier = when {
+            isLiquidGlass -> Modifier.globalLiquidGlassSurface(
+                shape = liquidShape,
+                role = me.weishu.kernelsu.ui.component.liquid.FrostedGlassRole.Chrome,
+                enableBlur = blurActive,
+                touchLight = false,
+                surfaceAlphaOverride = backgroundOpacity ?: passthrough.topBarOpacity.takeIf { passthrough.enabled },
+            )
             immersiveBackgroundActive -> Modifier
-
-            blurActive && backdrop != null && isLiquidGlass -> {
-                Modifier.drawBackdrop(
-                    backdrop = backdrop,
-                    shape = { liquidShape },
-                    effects = {
-                        vibrancy()
-                        blur((8.dp.toPx() * blurIntensity), (8.dp.toPx() * blurIntensity))
-                        lens(
-                            refractionHeight = 18.dp.toPx(),
-                            refractionAmount = 12.dp.toPx(),
-                            depthEffect = true,
-                            chromaticAberration = 0.25f,
-                        )
-                    },
-                    onDrawSurface = {
-                        drawRect(surfaceColor.copy(alpha = 0.70f))
-                    },
-                )
-            }
 
             blurActive && backdrop != null -> {
                 Modifier.textureBlur(
@@ -91,18 +77,11 @@ fun BlurredBar(
                 )
             }
 
-            isLiquidGlass && !blurActive -> Modifier
-
-            isLiquidGlass -> Modifier.background(
-                color = surfaceColor.copy(alpha = LIQUID_GLASS_TOP_BAR_FALLBACK_ALPHA),
-                shape = liquidShape,
-            )
-
             else -> Modifier
         },
     ) {
-        content()
+        androidx.compose.runtime.CompositionLocalProvider(
+            me.weishu.kernelsu.ui.component.liquid.LocalGlassChromePainted provides isLiquidGlass,
+        ) { content() }
     }
 }
-
-private const val LIQUID_GLASS_TOP_BAR_FALLBACK_ALPHA = 0.52f

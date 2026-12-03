@@ -1,6 +1,6 @@
 package me.weishu.kernelsu.ui.screen.superuser
 
-import androidx.compose.animation.AnimatedVisibility
+import me.weishu.kernelsu.ui.component.motion.MotionVisibility as AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -238,7 +238,7 @@ fun SuperUserPagerMaterial(
                 when {
                     !uiState.hasLoaded && uiState.groupedApps.isEmpty() -> {
                         item(key = "loading") {
-                            ApkeLoadingState()
+                            me.weishu.kernelsu.ui.component.motion.LoadingSkeleton()
                         }
                     }
 

@@ -1,12 +1,6 @@
 package me.weishu.kernelsu.ui.component.snow
 
-import android.animation.ValueAnimator
 import android.graphics.BitmapFactory
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import me.weishu.kernelsu.ui.component.passthrough.Image
 import androidx.compose.foundation.background
@@ -78,18 +72,10 @@ val LocalSeasonCardMotionProgress = staticCompositionLocalOf<State<Float>> {
 
 @Composable
 fun rememberSeasonCardMotionProgress(enabled: Boolean): State<Float> {
-    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
-    if (!enabled || !animationsEnabled) {
-        return remember { mutableFloatStateOf(STATIC_SEASON_CARD_MOTION_PROGRESS) }
-    }
-    val transition = rememberInfiniteTransition(label = "seasonCardMotion")
-    return transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(SEASON_CARD_MOTION_CYCLE_MILLIS, easing = LinearEasing),
-        ),
-        label = "seasonCardMotionProgress",
+    return me.weishu.kernelsu.ui.component.motion.rememberAmbientPhase(
+        cycleMillis = SEASON_CARD_MOTION_CYCLE_MILLIS,
+        enabled = enabled,
+        initialValue = STATIC_SEASON_CARD_MOTION_PROGRESS,
     )
 }
 
@@ -125,19 +111,7 @@ fun SeasonAmbientOverlay(
     modifier: Modifier = Modifier,
 ) {
     val season = LocalSeasonStyle.current
-    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
-    val progress = if (animationsEnabled) {
-        val transition = rememberInfiniteTransition(label = "seasonAmbient")
-        val animatedProgress by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(durationMillis = 18_000, easing = LinearEasing)),
-            label = "seasonAmbientProgress",
-        )
-        animatedProgress
-    } else {
-        0.28f
-    }
+    val progress by me.weishu.kernelsu.ui.component.motion.rememberAmbientPhase(18_000, initialValue = 0.28f)
     Canvas(modifier = modifier.fillMaxSize()) {
         when (season) {
             SeasonStyle.Spring -> drawSpringAmbient(progress)

@@ -309,9 +309,9 @@ internal fun SidebarRailLayout(
                 if (compactNavigation) {
                     // On short windows, the optional header cannot precede the navigation.
                     CompositionLocalProvider(LocalSidebarCompactNavigation provides true) {
-                        Column(
-                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).selectableGroup(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                        SidebarNavigationGroup(
+                            colors = colors,
+                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).selectableGroup(),
                             content = navigation,
                         )
                     }
@@ -330,10 +330,10 @@ internal fun SidebarRailLayout(
                                 SidebarHeaderWidget(config, modifier = Modifier.weight(1f).padding(horizontal = 6.dp), compact = !tablet)
                             }
                             if (showDividers) HorizontalDivider(thickness = 0.5.dp, color = contentColor.copy(alpha = 0.22f))
-                            Column(
+                            SidebarNavigationGroup(
+                                colors = colors,
                                 modifier = Modifier.weight(1f).fillMaxWidth().selectableGroup(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = when (config.navigationPosition) {
+                                arrangement = when (config.navigationPosition) {
                                     SidebarNavigationPosition.Top -> Arrangement.Top
                                     SidebarNavigationPosition.Center -> Arrangement.SpaceEvenly
                                     SidebarNavigationPosition.Bottom -> Arrangement.Bottom
@@ -374,15 +374,17 @@ internal fun SidebarRailItem(
     val pressed by interaction.collectIsPressedAsState()
     val focused by interaction.collectIsFocusedAsState()
     val hovered by interaction.collectIsHoveredAsState()
+    val sharedSelection = LocalSidebarSelection.current != null
+    val motion = me.weishu.kernelsu.ui.component.motion.LocalMotionSettings.current
     val selection by animateFloatAsState(
         targetValue = when {
             pressed -> 1f
-            selected -> 0.85f
+            selected && !sharedSelection -> 0.85f
             focused -> 0.7f
             hovered -> 0.45f
             else -> 0f
         },
-        animationSpec = tween(if (appearance.animations) 180 else 0, easing = FastOutSlowInEasing),
+        animationSpec = tween(motion.duration(if (appearance.animations) 180 else 0), easing = FastOutSlowInEasing),
         label = "sidebarSelection",
     )
     Box(
@@ -419,12 +421,12 @@ internal fun SidebarRailItem(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(42.dp).sidebarSelectionTarget(selected), contentAlignment = Alignment.Center) {
                 Box(
                     Modifier
                         .matchParentSize()
                         .clip(CircleShape)
-                        .sidebarSelectionSurface(appearance.colors, appearance.material, selection.coerceAtLeast(0.1f))
+                        .sidebarSelectionSurface(appearance.colors, appearance.material, selection)
                         .rainNavigationIndicator(CircleShape, paintBackground = false, interactionKey = label, selected = selected)
                         .then(
                             if (focused) Modifier.border(1.5.dp, appearance.colors.content, CircleShape)
@@ -516,7 +518,18 @@ private fun SidebarClockWidget(config: SidebarWidgetConfig, now: Long, compact: 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(parts.firstOrNull().orEmpty(), fontSize = if (compact) 30.sp else 36.sp, lineHeight = if (compact) 34.sp else 40.sp, fontWeight = FontWeight.SemiBold)
                     Text(parts.getOrNull(1).orEmpty(), fontSize = if (compact) 30.sp else 36.sp, lineHeight = if (compact) 34.sp else 40.sp, fontWeight = FontWeight.SemiBold)
-                    Text("$date $weekday", fontSize = if (compact) 10.sp else 12.sp, lineHeight = if (compact) 14.sp else 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 2)
+                    listOf(date, weekday).forEach { label ->
+                        Text(
+                            text = label,
+                            fontSize = if (compact) 10.sp else 12.sp,
+                            lineHeight = if (compact) 14.sp else 16.sp,
+                            fontWeight = FontWeight.Medium,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
 

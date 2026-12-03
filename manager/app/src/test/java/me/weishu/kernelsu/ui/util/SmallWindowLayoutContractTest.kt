@@ -23,6 +23,24 @@ class SmallWindowLayoutContractTest {
     }
 
     @Test
+    fun mainPagerRealignsFromItsOwnMeasuredWidthNotTheFullWindowOrHeight() {
+        val pager = source("MainActivity.kt")
+            .substringAfter("} else HorizontalPager(")
+            .substringBefore("state = mainPagerState.pagerState")
+        assertTrue(pager.contains(".onSizeChanged { mainPagerState.onViewportWidthChanged(it.width) }"))
+    }
+
+    @Test
+    fun stackedSidebarClockKeepsDateAndWeekdayOnSeparateSingleLines() {
+        val clock = source("component/bottombar/SidebarWidgetRail.kt")
+            .substringAfter("SidebarClockStyle.Stacked ->")
+            .substringBefore("SidebarClockStyle.Compact ->")
+        assertTrue(clock.contains("listOf(date, weekday)"))
+        assertTrue(clock.contains("maxLines = 1"))
+        assertTrue(clock.contains("softWrap = false"))
+    }
+
+    @Test
     fun compactNavigationKeepsDestinationIdentityAndCustomOrder() {
         val navigation = source("component/bottombar/CompactBottomBar.kt")
         assertTrue(navigation.contains("orderSidebarDestinations("))

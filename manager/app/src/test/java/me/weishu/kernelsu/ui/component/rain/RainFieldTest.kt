@@ -17,7 +17,9 @@ class RainFieldTest {
     @Test fun particlesAreDeterministicBoundedAndSplitIntoDisjointLayers() {
         val particles = rainParticles(48, RainStyle.LightRain)
         assertEquals(particles, rainParticles(48, RainStyle.LightRain))
-        assertNotEquals(particles, rainParticles(48, RainStyle.Thunderstorm))
+        // A weather change retargets the render spec without teleporting droplets.
+        assertEquals(particles, rainParticles(48, RainStyle.Thunderstorm))
+        assertEquals(particles, rainParticles(64, RainStyle.LightRain).take(48))
         assertEquals(160, rainParticles(Int.MAX_VALUE, RainStyle.LightRain).size)
         assertTrue(rainParticles(-1, RainStyle.LightRain).isEmpty())
         val front = particles.indices.filter(::rainFrontParticle)
